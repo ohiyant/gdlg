@@ -285,15 +285,17 @@ if __name__=="__main__":
     print("reading CCLL..")
     gdlle = GDLLEditor(r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
     start_y = 20.5
+    gamemode = "ufo"
     level = GDLevel(
         speed_changes=[(0,"1x")],
-        gamemode_changes=[(0,"ball")],
+        gamemode_changes=[(0,gamemode)],
         start_y = start_y,
-        name="ballgtest",
+        name=f"{gamemode} gtest",
     )
     player = GDPlayerEstimate(level)
-    player.set_trajectory(vy=0, ay=0)
     dx = 1.5+3
+    
+    player.set_trajectory(vy=0, ay=0)
     player.move_x(1.5)
     player.setTraj_jump(0)
     player.move_t(dx-1.5)
@@ -305,3 +307,4 @@ if __name__=="__main__":
     mark_path(level, path)
     print("injecting...")
     gdlle.inject_level(level)
+

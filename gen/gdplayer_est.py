@@ -378,19 +378,19 @@ class GDPlayerEstimate:
         dt = t-mrsc.t
         return mrsc.x + mrsc.vx*dt, calc_y_after_t(mrsc.y, mrsc.vy, mrsc.ay, dt)
     
-    def shallowCopyAtT(self, t:float):
-        assert t>=0
-        mrsc = self.state_changes[0]
-        for sc in self.state_changes[1:]:
-            if sc.t > t: break
-            mrsc = sc
-        dt = t-mrsc.t
-        x = mrsc.x + mrsc.vx*dt
-        y = calc_y_after_t(mrsc.y, mrsc.vy, mrsc.ay, dt)
-        vy = mrsc.vy + mrsc.ay*dt
+    # def shallowCopyAtT(self, t:float):
+    #     assert t>=0
+    #     mrsc = self.state_changes[0]
+    #     for sc in self.state_changes[1:]:
+    #         if sc.t > t: break
+    #         mrsc = sc
+    #     dt = t-mrsc.t
+    #     x = mrsc.x + mrsc.vx*dt
+    #     y = calc_y_after_t(mrsc.y, mrsc.vy, mrsc.ay, dt)
+    #     vy = mrsc.vy + mrsc.ay*dt
 
-        # return PlayerSnapshot(t,x,y,mrsc.vx,vy,mrsc.ay)
-        player_copy = copy.copy(self)
+    #     # return PlayerSnapshot(t,x,y,mrsc.vx,vy,mrsc.ay)
+    #     player_copy = copy.copy(self)
 
     def setTrajFromStateChange(self, psc):
         # self.t = psc.player.t

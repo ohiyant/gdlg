@@ -34,16 +34,16 @@ ALL_GAMEMODES_BUT_WAVE = ALL_GAMEMODES - {"wave"}
 
 class LevelGenEnv(gym.Env):
 
-    def __init__(self, start_level:GDLevel=None, sound_event_dicts:dict=None):
+    def __init__(self, start_level:GDLevel=None, sound_events_df=None):
         super().__init__()
         
-        if sound_event_dicts is None and start_level is None:
+        if sound_events_df is None and start_level is None:
             self.IS_TRAINING = True
         else:
-            self.soundEventDicts = sound_event_dicts
+            self.soundEventsDf = sound_events_df
             self.IS_TRAINING = False
             # self.ONSETS = [sed["timestamp"] for sed in sound_event_dicts]
-            self.ONSETS = [*sound_event_dicts["timestamp"]]
+            self.ONSETS = [*sound_events_df["timestamp"]]
             self.start_level = start_level
             # assert inputs is None or sorted(sum(map(list,inputs),[])) == sum(map(list,inputs),[])
             # assert inputs is None or sorted(inputs) == inputs
@@ -83,9 +83,9 @@ class LevelGenEnv(gym.Env):
             )
             # self.jumpTsLeft = ad.make_random_separated_clicks(random.uniform(10,50))[::-1]
             # self.onsetsLeft = ad.make_random_separated_clicks(random.uniform(10,50))
-            self.soundEventDicts = ad.generate_random_seds()
+            self.soundEventsDf = ad.generate_random_seds()
             # self.onsetsLeft = [sed["timestamp"] for sed in self.soundEventDicts]
-            self.onsetsLeft = [*self.soundEventDicts["timestamp"]]
+            self.onsetsLeft = [*self.soundEventsDf["timestamp"]]
         else:
             
             # self.jumpTsLeft = self.INPUTS[::-1]
@@ -114,7 +114,7 @@ class LevelGenEnv(gym.Env):
         dtLastJump = 10 if self.soundEventCounter-2 < 0 else self.player.t - self.onsetsLeft[self.soundEventCounter-2]
         isFast = dtLastClick <= DOUBLE_CLICK_TIME_LIMIT or dtLastJump + dtNext <= 2*TRIPLE_CLICK_TIME_LIMIT
         onlyPlacePad = dtLastClick <= DOUBLE_CLICK_TIME_LIMIT or dtLast2Click <= 2*TRIPLE_CLICK_TIME_LIMIT
-        if self.player.gamemode in BUFFER_GAMEMODES and isFast and abs(self.player.vy) > 10: 
+        if self.player.gamemode in BUFFER_GAMEMODES and isFast and abs(self.player.vy) > 15: 
             self.isPlacingBuffer = True
         if logIP: print(f"dtLastClick={dtLastClick}, dtLast2Click={dtLast2Click}, dtLastJump = {dtLastJump} jtc={self.soundEventCounter} isFast={isFast}, onlyPlacePad={onlyPlacePad}")
         
@@ -196,6 +196,7 @@ class LevelGenEnv(gym.Env):
         # if action_result.willPlaceJumpNext and len(self.jumpTsLeft)>0:
             # self.jumpTsLeft.pop()
         if action_result.willPlaceJumpNext and self.soundEventCounter < len(self.onsetsLeft):
+        # if chosen_action.__class__.__name__ in CLICK_ACTION_NAMES and self.soundEventCounter < len(self.onsetsLeft):
             self.soundEventCounter += 1
         self.isPlacingJump = action_result.willPlaceJumpNext
 
@@ -219,16 +220,16 @@ class LevelGenEnv(gym.Env):
         else: lastActionDiscr = ACTION_NAME_INDS[lastActionName]
         gamemode_id = GAMEMODE_TO_ID[self.player.gamemode]
 
-        if self.soundEventCounter >= len(self.soundEventDicts):
+        if self.soundEventCounter >= len(self.soundEventsDf):
             return np.array([self.player.gsign, gamemode_id, lastActionDiscr, 0,0,0])
         # sed = self.soundEventDicts[self.soundEventCounter]
-        sed = self.soundEventDicts.iloc[self.soundEventCounter]
+        sed = self.soundEventsDf.iloc[self.soundEventCounter]
         instrument_id = INSTRUMENT_TO_ID[sed["instrument"]]
         intensity = sed["intensity"]
         pitch = sed["pitch_hz"]
         if self.soundEventCounter>0:
             # prev_pitch = self.soundEventDicts[self.soundEventCounter-1]["pitch_hz"]
-            prev_pitch = self.soundEventDicts.iloc[self.soundEventCounter-1]["pitch_hz"]
+            prev_pitch = self.soundEventsDf.iloc[self.soundEventCounter-1]["pitch_hz"]
             dpitch = pitch - prev_pitch
         else: dpitch = 0
         
@@ -244,12 +245,12 @@ class LevelGenEnv(gym.Env):
     def calc_rwd(self):
         sc = self.player.getLastNthJumpTC(1)
         prev_sc = self.player.getLastNthJumpTC(2)
+
+        if self.soundEventCounter >= len(self.soundEventsDf):
+            sound_dict = self.soundEventsDf.iloc[self.soundEventCounter-1]  
+        else: sound_dict = self.soundEventsDf.iloc[self.soundEventCounter]
         
-        if self.soundEventCounter >= len(self.soundEventDicts):
-            sound_dict = self.soundEventDicts.iloc[self.soundEventCounter-1]  
-        else: sound_dict = self.soundEventDicts.iloc[self.soundEventCounter]
-        
-        prev_sound_dict = self.soundEventDicts.iloc[self.soundEventCounter-1]
+        prev_sound_dict = self.soundEventsDf.iloc[self.soundEventCounter-1]
         rwd = self.score_click(sc, prev_sc, sound_dict, prev_sound_dict)
         return rwd
     
@@ -944,9 +945,12 @@ class ActionFallRandomFromLastJump(Action):
         if self.player.gsign * self.player.vy < 0:
             dymin,dymax = -5,0
         else: dymin,dymax = -3,2
-        
+        tempy = self.player.y-self.player.calc_dy_traveled()
+        round_diff = tempy - int(tempy) + 0.5
         for dy in range(dymin, dymax+1):
-            dyws = dy * self.player.gsign
+            dyws = self.player.gsign*dy - round_diff
+            # print(f"round_diff = {self.player.y}-{int(self.player.y)} + 0.5 = {round_diff}; {self.player.y} + {dyws} = {self.player.y+dyws}")
+            # print(self.player.getLastJumpY() + dyws)
             if self.isPossibleForDY(dt,dyws):
                 self.possible_dys += [dyws]
         # print(f"{self.__class__.__name__}: possible dys: {self.possible_dys}")

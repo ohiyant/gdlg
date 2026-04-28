@@ -22,7 +22,7 @@ def calc_tv(speed:str,bw:int,p1:tuple,p2:tuple):
     return dy/dt
 
 def calc_g(speed:str,bw:int,p1:tuple,p2:tuple):
-    # ASSUMING PLAYER Y VELOCITY = 0 AT P1
+    """ASSUMING PLAYER Y VELOCITY = 0 AT P1"""
     dy,dt = calc_dy_dt(speed,bw,p1,p2)
     return 2*dy/dt**2
 
@@ -41,10 +41,11 @@ p2: another point on player's path
 
 '''
 speed = "1x"
-a = vals.getG(False, "ball", speed)
-bw = 61.5
-p1 = 88,56
-p2 = 299,247
-# val = calc_v0(speed,bw,p1,p2,-a)
-val = calc_v0_with_h(bw,247-56,a)
+# a = vals.getG(False, "ufo", speed)
+bw = 140
+p1 = 99,301
+p2 = 467,97 
+p3 = 730,183
+
+val = calc_g(speed,bw,p2,p3)
 print(val)

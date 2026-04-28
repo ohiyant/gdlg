@@ -10,12 +10,11 @@ from ed import final_v3
 # from stable_baselines3 import PPO
 from sb3_contrib import MaskablePPO
 from sb3_contrib.common.wrappers import ActionMasker
-import random, numpy as np
-import copy
+import random, numpy as np, copy, pandas as pd
 
-def generate_level(filename, duration:float=None, gamemode_changes=None, speed_changes=None, show_actions:bool=False):
+def generate_level(filename, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False):
     print("processing audio...")
-    sounds_df = final_v3.process_sounds(filename,duration)
+    if sounds_df is None: sounds_df = final_v3.process_sounds(filename,duration)
     
     if not gamemode_changes or not speed_changes:
         GAMEMODES = ["cube","ball","ufo","spider"]
@@ -53,7 +52,7 @@ def generate_level(filename, duration:float=None, gamemode_changes=None, speed_c
     )
     start_level.add_object_from_level(2899, -0.5, start_level.start_y, "155,2,36,1,165,1,20,2")
 
-    sounds_df = sounds_df[sounds_df["timestamp"]>0.5]
+    sounds_df = sounds_df[sounds_df["timestamp"]>0.3]
     # seds,spds = ad.generate_random_seds(), ad.generate_random_parts()
     intensities = sounds_df["intensity"]
     print(f"average of intensities: {np.average(intensities)}")
@@ -181,12 +180,16 @@ def show_pygame(env:LevelGenEnv):
     sim.show_level_with_pygame(env.level,input_pos=input_pos, path=path)
 
 if __name__ == "__main__":
+    inputs = [0.5,1,2,3,4,5]
+    sounds = [{"timestamp":t,"instrument":"piano","intensity":1.5,"pitch_hz":10} for t in inputs]
+    sounds_df = pd.DataFrame(sounds)
     env = generate_level(
         "fightman.mp3", 
         show_actions=True, 
         duration=45, 
-        gamemode_changes=[(0,"ball")],
-        speed_changes=[(0,"1x")]
+        gamemode_changes=[(0,"ufo")],
+        speed_changes=[(0,"1x")],
+        sounds_df=sounds_df
     )    
     print("running pygame..."); show_pygame(env)
     print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
