@@ -1,9 +1,8 @@
 from gen.genenv import LevelGenEnv
 from gen.gdplayer_est import GDPlayerEstimate
 from game.gdlevel import GDLevel
-from game.gdLLEditor import GDLLEditor
+from game.gdLLEditor_mac import GDLLEditor
 from gen import audio_data as ad
-from audio import gdaudio
 import simulator as sim
 
 # from stable_baselines3 import PPO

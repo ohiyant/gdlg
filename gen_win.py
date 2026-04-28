@@ -59,7 +59,7 @@ def generate_level(filename, duration:float=None, gamemode_changes=None, speed_c
     print(f"average of intensities: {np.average(intensities)}")
     
     print("generating level...")
-    amenv = LevelGenEnv(start_level, sounds_df, parts_df)
+    amenv = LevelGenEnv(start_level, sounds_df)
     am = ActionMasker(amenv, lambda env:env.action_masks())
     model = MaskablePPO.load("gen/models/model")
     
@@ -181,10 +181,12 @@ def show_pygame(env:LevelGenEnv):
     sim.show_level_with_pygame(env.level,input_pos=input_pos, path=path)
 
 if __name__ == "__main__":
-    # test_inputs = ad.make_random_separated_clicks(30, max_dt=2)
-    # test_inputs = [0.5, 2, 3]
-
-    
-    env = generate_level("fightman.mp3", show_actions=True, duration=45)    
+    env = generate_level(
+        "fightman.mp3", 
+        show_actions=True, 
+        duration=45, 
+        gamemode_changes=[(0,"ball")],
+        speed_changes=[(0,"1x")]
+    )    
     print("running pygame..."); show_pygame(env)
     print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")

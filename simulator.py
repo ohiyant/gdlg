@@ -284,14 +284,20 @@ def make_inputs_simple(click_times:list, click_length:float=0.3):
 if __name__=="__main__":
     print("reading CCLL..")
     gdlle = GDLLEditor(r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
-
-    level = GDLevel(start_y = 10.5)
+    start_y = 20.5
+    level = GDLevel(
+        speed_changes=[(0,"1x")],
+        gamemode_changes=[(0,"ball")],
+        start_y = start_y,
+        name="ballgtest",
+    )
     player = GDPlayerEstimate(level)
     player.set_trajectory(vy=0, ay=0)
     dx = 1.5+3
     player.move_x(1.5)
     player.setTraj_jump(0)
     player.move_t(dx-1.5)
+    level.add_block(0.5,start_y-1)
 
     # input_pos = [(player.calcXYAtT(tp[0]),player.calcXYAtT(tp[1])) for tp in test_inputs]
     path = [player.calcXYAtT(t) for t in np.arange(0, 5, 1/240)]

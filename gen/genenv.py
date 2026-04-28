@@ -26,6 +26,7 @@ class ActionResult:
     releaseX:float=None
 
 ALL_GAMEMODES = {"cube","ship","ball","ufo","wave","robot","spider","swing"}
+BUFFER_GAMEMODES = {"cube","ball","robot","spider"}
 GAMEMODE_TO_ID = {gamemode:i for i,gamemode in enumerate(["cube","ship","ball","ufo","wave","robot","spider","swing"])}
 ALL_GAMEMODES_BUT_WAVE = ALL_GAMEMODES - {"wave"}
 
@@ -33,7 +34,7 @@ ALL_GAMEMODES_BUT_WAVE = ALL_GAMEMODES - {"wave"}
 
 class LevelGenEnv(gym.Env):
 
-    def __init__(self, start_level:GDLevel=None, sound_event_dicts:dict=None, sound_part_dicts:dict=None):
+    def __init__(self, start_level:GDLevel=None, sound_event_dicts:dict=None):
         super().__init__()
         
         if sound_event_dicts is None and start_level is None:
@@ -113,7 +114,8 @@ class LevelGenEnv(gym.Env):
         dtLastJump = 10 if self.soundEventCounter-2 < 0 else self.player.t - self.onsetsLeft[self.soundEventCounter-2]
         isFast = dtLastClick <= DOUBLE_CLICK_TIME_LIMIT or dtLastJump + dtNext <= 2*TRIPLE_CLICK_TIME_LIMIT
         onlyPlacePad = dtLastClick <= DOUBLE_CLICK_TIME_LIMIT or dtLast2Click <= 2*TRIPLE_CLICK_TIME_LIMIT
-        if isFast: self.isPlacingBuffer = True
+        if self.player.gamemode in BUFFER_GAMEMODES and isFast and abs(self.player.vy) > 10: 
+            self.isPlacingBuffer = True
         if logIP: print(f"dtLastClick={dtLastClick}, dtLast2Click={dtLast2Click}, dtLastJump = {dtLastJump} jtc={self.soundEventCounter} isFast={isFast}, onlyPlacePad={onlyPlacePad}")
         
         PAD_ACTIONS = {ActionYellowPad.__name__, ActionBluePad.__name__, ActionPinkPad.__name__, ActionRedPad.__name__}

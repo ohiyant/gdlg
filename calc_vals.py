@@ -40,7 +40,11 @@ p1: one point on player's path
 p2: another point on player's path
 
 '''
-a = vals.getG(False, "cube", "1x")
-
-print(calc_v0_with_h(124, 540.5-34, a))
-print(calc_v0_with_h(124, 4*124, a))
+speed = "1x"
+a = vals.getG(False, "ball", speed)
+bw = 61.5
+p1 = 88,56
+p2 = 299,247
+# val = calc_v0(speed,bw,p1,p2,-a)
+val = calc_v0_with_h(bw,247-56,a)
+print(val)

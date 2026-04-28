@@ -4,11 +4,11 @@ False,cube,1x,20
 False,cube,2x,20
 False,cube,3x,20
 False,cube,4x,20
-False,ball,0.5x,20
-False,ball,1x,20
-False,ball,2x,20
-False,ball,3x,20
-False,ball,4x,20
+False,ball,0.5x,6.25
+False,ball,1x,6.25
+False,ball,2x,6.25
+False,ball,3x,6.25
+False,ball,4x,6.25
 False,ufo,0.5x,20
 False,ufo,1x,20
 False,ufo,2x,20
