@@ -1,21 +1,47 @@
 import base64,gzip,zlib
+from Crypto.Cipher import AES
 from .gdlevel import GDLevel
+
+import platform; OSNAME = platform.system()
+# print(f"platform: {OSNAME}")
+KEY = b"ipu9TUv54yv]isFMh5@;t.5w34E2Ry@{"
 
 # https://wyliemaster.github.io/gddocs/#/topics/localfiles_encrypt_decrypt
 
 def xor(string: str, key: int) -> str:
-    return ("").join(chr(ord(char) ^ key) for char in string)
+    return "".join(chr(ord(char) ^ key) for char in string)
 
-def decrypt_data(data: str) -> str:
+def mac_remove_pad(data: bytes) -> bytes:
+    last = data[-1]
+    if last < 16:
+        data = data[:-last]
+    return data
+
+def mac_add_pad(data: bytes) -> bytes:
+    len_r = len(data) % 16
+    if len_r:
+        to_add = 16 - len_r
+        data += to_add.to_bytes(1, "little") * to_add
+    return data
+
+def mac_decrypt_data(data: bytes) -> str:
+    cipher = AES.new(KEY, AES.MODE_ECB)
+    return mac_remove_pad(cipher.decrypt(data)).decode()
+
+def mac_encrypt_data(data: str) -> bytes:
+    cipher = AES.new(KEY, AES.MODE_ECB)
+    return cipher.encrypt(mac_add_pad(data.encode()))
+
+def windows_decrypt_data(data: str) -> str:
     return gzip.decompress(base64.urlsafe_b64decode(xor(data, key=11).encode())).decode()
 
-def encrypt_data(data: str) -> str:
+def windows_encrypt_data(data: str) -> str:
     return xor(base64.urlsafe_b64encode(gzip.compress(data.encode())).decode(), key=11)
 
 def decode_level(level_data): # return a decoded start level string
     return zlib.decompress(base64.urlsafe_b64decode(level_data.replace('-','+').replace('_','/').encode()), 15 | 32).decode()
 
-# my stuff ###########################
+############################
 
 def get_between(s,left,right):
     if left not in s or right not in s: return
@@ -43,7 +69,13 @@ class GDLLEditor:
         self.read_ccll()
     
     def read_ccll(self):
-        xml = decrypt_data(open(self.ccll_path).read())
+        if OSNAME == "Windows":
+            xml = windows_decrypt_data(open(self.ccll_path).read())
+        elif OSNAME == "Darwin":
+            with open(self.ccll_path, "rb") as f:
+                raw = f.read()
+            xml = mac_decrypt_data(raw)
+        
         n_levels = xml[:xml.index("<k>LLM_02</k>")].count("<k>kCEK</k>")
         sepxml = []
         temp_xml = xml
@@ -52,16 +84,22 @@ class GDLLEditor:
             sepxml += [temp_xml[:j]]
             temp_xml = temp_xml[j:]
         k = temp_xml.index("<k>LLM_02</k>")
-        sepxml += [temp_xml[:k],temp_xml[k:]]
+        sepxml += [temp_xml[:k], temp_xml[k:]]
         self.sepxml = sepxml
     
-    def inject_level(self,level:GDLevel):
+    def inject_level(self, level: GDLevel):
         self.sepxml.insert(1, level.toXml())
-        for i,level_xml in enumerate(self.sepxml[1:-1]):
-            self.sepxml[i+1] = replace_between(level_xml,"<k>k_","</k><d><k>kCEK</k>",i)
-        ccll_file = open(self.ccll_path, "w")
-        ccll_file.write(encrypt_data("".join(self.sepxml)))
-        ccll_file.close()
+        for i, level_xml in enumerate(self.sepxml[1:-1]):
+            self.sepxml[i+1] = replace_between(level_xml, "<k>k_", "</k><d><k>kCEK</k>", i)
+        
+        if OSNAME == "Windows":
+            ccll_file = open(self.ccll_path, "w")
+            ccll_file.write(windows_encrypt_data("".join(self.sepxml)))
+            ccll_file.close()
+        elif OSNAME == "Darwin":
+            with open(self.ccll_path, "wb") as f:
+                f.write(mac_encrypt_data("".join(self.sepxml)))
+        
         print(f'''level "{level.name}" with {len(level.all_objects)} objects injected;  {self.ccll_path} overwritten.''')
 
     def getDecodedLevelStartString(self,i):
