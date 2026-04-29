@@ -41,11 +41,11 @@ p2: another point on player's path
 
 '''
 speed = "1x"
-# a = vals.getG(False, "ufo", speed)
-bw = 140
-p1 = 99,301
-p2 = 467,97 
-p3 = 730,183
+a = vals.getG(False, "spider", speed)
+bw = 124
+p1 = 81,555
+p2 = 578,42
 
-val = calc_g(speed,bw,p2,p3)
+val = calc_v0_with_h(bw,p1[1]-p2[1],a)
+val = calc_v0(speed,bw,p1,p2,-a)
 print(val)

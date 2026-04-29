@@ -5,7 +5,7 @@ from game.gdLLEditor import GDLLEditor
 from game import vals
 from gen import audio_data as ad
 import simulator as sim
-from ed import final_v3
+import final_v3
 
 # from stable_baselines3 import PPO
 from sb3_contrib import MaskablePPO
@@ -55,7 +55,7 @@ def generate_level(filename, duration:float=None, gamemode_changes=None, speed_c
     sounds_df = sounds_df[sounds_df["timestamp"]>0.3]
     # seds,spds = ad.generate_random_seds(), ad.generate_random_parts()
     intensities = sounds_df["intensity"]
-    print(f"average of intensities: {np.average(intensities)}")
+    print(f"\naverage of intensities: {np.average(intensities)}")
     
     print("generating level...")
     amenv = LevelGenEnv(start_level, sounds_df)
@@ -75,7 +75,8 @@ def generate_level(filename, duration:float=None, gamemode_changes=None, speed_c
         if term or trunc: break
     # print(f"total rwd: {total_rwd}")
 
-    # place_spikes(am.env)
+    place_spikes(am.env)
+
     n_jump = 0
     total_dvy = 0
     for sc in am.env.player.state_changes:
@@ -113,14 +114,15 @@ def placeSpikeForInput(level, dt, sc, sc_prev, isEarly:bool):
         if sc.dy != 0:
             pass
         else:
-            temp_player = copy.copy(sc_prev.player)
+            real_player = sc_prev.player
+            temp_player = copy.copy(real_player)
             temp_player.move_t(dt)
             temp_player.setTrajFromStateChange(sc)
 
-            spike_helper(level, temp_player, isEarly)
+            spike_helper(level, real_player, temp_player, isEarly)
         
 
-def spike_helper(level:GDLevel, temp_player:GDPlayerEstimate, isEarly:bool):
+def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isEarly:bool):
     if isEarly: corner = (-1,1) if temp_player.vy>0 else (-1,-1)
     else: corner = (1,-1) if temp_player.vy>0 else (1,1)
     temp_player.move_t(0.05)
@@ -129,13 +131,14 @@ def spike_helper(level:GDLevel, temp_player:GDPlayerEstimate, isEarly:bool):
     cornerh, cornerv = corner
     sx = temp_player.x + cornerh * (temp_player.width/2 + sw/2)
     sy = temp_player.y + cornerv * (temp_player.width/2 + sh/2)
-
-    if temp_player.hitboxInPath((sx,sy,sw,sh)):
-        spike_helper(level, temp_player, isEarly)
-        # pass
-        # print("askdfjalksdfhj")
+    invalid_spike = real_player.hitboxInPath((sx,sy,sw,sh))
+    if invalid_spike:
+        if cornerh==1: return
+        spike_helper(level, real_player, temp_player, isEarly)
     else:
-        level.add_spike(sx,sy, rotation=0 if cornerv==-1 else 180)
+        rotation = 0 if cornerv==-1 else 180
+        # print(f"isEarly={isEarly} spike at {float(sx)},{float(sy)} corner={corner}")
+        level.add_spike(sx,sy, rotation=rotation)
 
 def place_corner_spike(level:GDLevel, player:GDPlayerEstimate, corner:tuple):
     for x in corner: assert x in [-1,0,1]
@@ -180,16 +183,16 @@ def show_pygame(env:LevelGenEnv):
     sim.show_level_with_pygame(env.level,input_pos=input_pos, path=path)
 
 if __name__ == "__main__":
-    inputs = [0.5,1,2,3,4,5]
-    sounds = [{"timestamp":t,"instrument":"piano","intensity":1.5,"pitch_hz":10} for t in inputs]
-    sounds_df = pd.DataFrame(sounds)
+    # inputs = [0.5,1,2,3,4,5]
+    # sounds = [{"timestamp":t,"instrument":"piano","intensity":1.5,"pitch_hz":10} for t in inputs]
+    # sounds_df = pd.DataFrame(sounds)
     env = generate_level(
         "fightman.mp3", 
         show_actions=True, 
         duration=45, 
-        gamemode_changes=[(0,"ufo")],
-        speed_changes=[(0,"1x")],
-        sounds_df=sounds_df
-    )    
+        gamemode_changes=[(0,"spider")],
+        speed_changes=[(0,"4x")],
+        # sounds_df=sounds_df
+    )
     print("running pygame..."); show_pygame(env)
     print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")

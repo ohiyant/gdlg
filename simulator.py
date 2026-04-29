@@ -284,8 +284,8 @@ def make_inputs_simple(click_times:list, click_length:float=0.3):
 if __name__=="__main__":
     print("reading CCLL..")
     gdlle = GDLLEditor(r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
-    start_y = 20.5
-    gamemode = "ufo"
+    start_y = 20.5-0.05
+    gamemode = "spider"
     level = GDLevel(
         speed_changes=[(0,"1x")],
         gamemode_changes=[(0,gamemode)],

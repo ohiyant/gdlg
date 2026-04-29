@@ -2,7 +2,7 @@ from game.gdlevel import GDLevel
 from .gdplayer_est import GDPlayerEstimate, PlayerStateChange
 from . import audio_data as ad
 from game import vals
-from ed.final_v3 import DATASET_CLASSES
+from final_v3 import DATASET_CLASSES
 INSTRUMENT_TO_ID = {instr:i for i,instr in enumerate(DATASET_CLASSES)}
 
 import gymnasium as gym,numpy as np,math,random,copy
@@ -860,7 +860,7 @@ class ActionSpiderClickPad(Action):
         self.player.spider_teleport(dy, isClick=True)
         pw,ph = vals.getPadHitbox(self.padtype)
         self.level.add_block(self.player.x, self.player.y - self.player.gsign*(self.player.width/2 + 1/2))
-        self.level.add_pad(self.player.x, self.player.y - self.player.gsign*(self.player.width/2 - ph/2), self.padtype)
+        self.level.add_pad(self.player.x, self.player.y - self.player.gsign*(self.player.width/2 - ph/2), self.padtype, direction=self.player.gsign)
         self.player.setTraj_hitPad(self.padtype)
         return self.genv.movePlayerFromPositiveJump()
 
