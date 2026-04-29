@@ -3,6 +3,7 @@ from Crypto.Cipher import AES
 from .gdlevel import GDLevel
 
 import platform; OSNAME = platform.system()
+assert OSNAME in {"Windows","Darwin"}
 # print(f"platform: {OSNAME}")
 KEY = b"ipu9TUv54yv]isFMh5@;t.5w34E2Ry@{"
 
