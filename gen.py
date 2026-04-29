@@ -12,7 +12,7 @@ from sb3_contrib import MaskablePPO
 from sb3_contrib.common.wrappers import ActionMasker
 import random, numpy as np, copy, pandas as pd
 
-def generate_level(filename, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False):
+def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0,):
     print("processing audio...")
     if sounds_df is None: sounds_df = final_v3.process_sounds(filename,duration)
     
@@ -43,8 +43,8 @@ def generate_level(filename, duration:float=None, gamemode_changes=None, speed_c
                 speed_changes += [(start, speed)]
     
     start_level = GDLevel(
-        start_y = 200,
-        song_id = 127,
+        start_y = start_y,
+        song_id = song_id,
         # start_gamemode = start_gamemode,
         # start_speed = start_speed,
         gamemode_changes = gamemode_changes,
@@ -187,7 +187,8 @@ if __name__ == "__main__":
     # sounds = [{"timestamp":t,"instrument":"piano","intensity":1.5,"pitch_hz":10} for t in inputs]
     # sounds_df = pd.DataFrame(sounds)
     env = generate_level(
-        "fightman.mp3", 
+        filename="fightman.mp3", 
+        song_id=127,
         show_actions=True, 
         duration=45, 
         gamemode_changes=[(0,"spider")],
