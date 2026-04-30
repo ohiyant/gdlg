@@ -19,36 +19,42 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
     print("processing audio...")
     if sounds_df is None: 
         sounds_df = final_v3.process_sounds(filename,duration)
-
-        # sounds_df = ad.makeRandomSoundDataFromOnsets()
     
-    if not gamemode_changes or not speed_changes:
-        GAMEMODES = ["cube","ball","ufo","spider"]
-        SPEEDS = ["0.5x","1x","2x","3x","4x"]
+    GAMEMODES = ["cube","ball","ufo","spider"]
+    SPEEDS = ["0.5x","1x","2x","3x","4x"]
 
+    if not gamemode_changes or not speed_changes:
         parts_df = final_v3.process_parts(filename,duration)
         
-        if not gamemode_changes:
-            gamemode_changes = []
-            for i,part in parts_df.iterrows():
-                if i==0:
-                    gamemode_changes += [(0,"cube")]
-                    continue
-                start,end,label = part["start"], part["end"], part["label"]
-                valid_gamemodes = GAMEMODES[:]
-                if gamemode_changes:
-                    valid_gamemodes.remove(gamemode_changes[-1][1])
-                gamemode = random.choice(valid_gamemodes)
-                gamemode_changes += [(start, gamemode)]
-        
-        if not speed_changes:
-            speed_changes = []
-            for i,part in parts_df.iterrows():
-                start,end,label = part["start"], part["end"], part["label"]
-                valid_speeds = SPEEDS[:]
-                if speed_changes:
-                    valid_speeds.remove(speed_changes[-1][1])
-                speed = random.choice(valid_speeds)
+    if not gamemode_changes:
+        gamemode_changes = []
+        for i,part in parts_df.iterrows():
+            if i==0:
+                gamemode_changes += [(0,"cube")]
+                continue
+            start,end,label = part["start"], part["end"], part["label"]
+            valid_gamemodes = GAMEMODES[:]
+            if gamemode_changes:
+                valid_gamemodes.remove(gamemode_changes[-1][1])
+            gamemode = random.choice(valid_gamemodes)
+            gamemode_changes += [(start, gamemode)]
+    # print(parts_df); quit()
+    if not speed_changes:
+        speed_changes = []
+        bpm = final_v3.get_bpm(filename)
+        # bpm_speed = "slow" if bpm<90 else "medium" if bpm<120 else "high" if bpm<150 else "super high"
+        if bpm<90: allowed_speeds = SPEEDS[:2]
+        elif bpm<120: allowed_speeds = SPEEDS[:3]
+        elif bpm<150: allowed_speeds = SPEEDS[1:4]
+        else: allowed_speeds = SPEEDS[2:]
+
+        for i,part in parts_df.iterrows():
+            start,end,label = part["start"], part["end"], part["label"]
+            # valid_speeds = allowed_speeds[:]
+            # if speed_changes:
+            #     valid_speeds.remove(speed_changes[-1][1])
+            if label != "transition":
+                speed = allowed_speeds[["low","medium","high"].index(label)]
                 speed_changes += [(start, speed)]
     
     start_level = GDLevel(
@@ -84,7 +90,7 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         if term or trunc: break
     # print(f"total rwd: {total_rwd}")
 
-    place_spikes(am.env)
+    place_spikes(am.env, TIMING=TIMING)
 
     n_jump = 0
     total_dvy = 0
@@ -106,8 +112,11 @@ def place_spikes(env:LevelGenEnv, TIMING=None):
         if not sc.isInput: continue
 
         elif sc.player.gamemode == "wave":
-            sc_next = player.state_changes[i+1]
-            dtunc = sc_next.t - sc.t
+            if i+1==len(player.state_changes):
+                dtunc = 0.5
+            else:
+                sc_next = player.state_changes[i+1]
+                dtunc = sc_next.t - sc.t
             wavePlaceSlopesForInput(level, sc, dtunc)
 
         else:
@@ -124,20 +133,45 @@ def place_spikes(env:LevelGenEnv, TIMING=None):
             dt_after = t_after-t_prev
             placeSpikeForInput(level, dt_after, sc, sc_prev, False)
 
+def place_slopes(level:GDLevel, sc:PlayerStateChange, slope_dy, dx):
+    vysign = -1 if sc.vy<0 else 1
+    slope_x = sc.x + dx
+    slope_y = sc.y + vysign*dx
+    rot = 90 if sc.vy<0 else 0
+    level.add_object_from_level(289, slope_x, slope_y-slope_dy, f"6,{rot}")
+    level.add_object_from_level(289, slope_x, slope_y+slope_dy, f"6,{rot+180}")
+
 def wavePlaceSlopesForInput(level:GDLevel, sc:PlayerStateChange, dtunc:float):
-    vx = sc.vx
-    vy = sc.vy
-    dx = sc.x + vx*dtunc
-    if vx == abs(vy):
-        if dx > 1:
-            start_slope_x = sc.x + 0.5
-            start_slope_y = sc.y + 0.5
-            level.add_object_from_level(289, start_slope_x, start_slope_y, "6,")
+    dxunc = sc.vx*dtunc
+    slope_dy = TIMING * abs(sc.vy)
+    # if abs(vx - abs(vy)) < 0.01:
+    if dxunc > 1:
+        place_slopes(level, sc, slope_dy,  0.5)
+        place_slopes(level, sc, slope_dy,  dxunc-0.5)
+        if dxunc > 2:
+            for dx in np.arange(1.5, dxunc-0.5):
+                place_slopes(level,sc,slope_dy, dx)
 
     else:
-        print("not 45 degree angle")
+        rot = 90 if sc.vy<0 else 0
+        vysign = -1 if sc.vy<0 else 1
 
-def placeSlopePair(level:GDLevel, x,y,vx,vy,)
+        bottom_dx = 0.5 if vysign==-1 else dxunc-0.5
+        bottom_slope_x = sc.x + bottom_dx
+        bottom_slope_y = sc.y + vysign*bottom_dx
+        level.add_object_from_level(289, bottom_slope_x, bottom_slope_y-slope_dy, f"6,{rot}")
+
+        top_dx = 0.5 if vysign==1 else dxunc-0.5
+        top_slope_x = sc.x + top_dx
+        top_slope_y = sc.y + vysign*top_dx
+        level.add_object_from_level(289, top_slope_x, top_slope_y+slope_dy, f"6,{rot+180}")
+            
+
+
+    # else:
+    #     print(f"{vx} != |{vy}|; not 45 degree angle")
+
+# def placeSlopePair(level:GDLevel, x,y,vx,vy,)
     
 
 def placeSpikeForInput(level, dt, sc, sc_prev, isEarly:bool):

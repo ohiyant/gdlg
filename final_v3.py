@@ -552,6 +552,11 @@ def process_parts(filename:str, duration:float=None, hop_length=512, min_seg_sec
 
     return pd.DataFrame(merged)
 
+def get_bpm(filename:str):
+    y,sr = librosa.load(f"Music/{filename}")
+    onset_env = librosa.onset.onset_strength(y=y, sr=sr)  # you already have this
+    tempo, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
+    return tempo
 
 def process_sounds(filename:str, duration:float=None):
     filepath = f"Music/{filename}"
