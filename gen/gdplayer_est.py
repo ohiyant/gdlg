@@ -255,9 +255,9 @@ class GDPlayerEstimate:
     def setTraj_line(self, vy:float):
         self.set_trajectory(vy=vy, ay=0)
     
-    def setTraj_lineAngle(self, angle_deg:float):
+    def setTraj_lineAngle(self, angle_deg:float, isInput:bool):
         # self.setTraj_line(self.vx * math.tan(angle_deg * np.pi/180))
-        self.set_trajectory(vy=self.vx * math.tan(angle_deg * np.pi/180), ay=0)
+        self.set_trajectory(vy=self.vx * math.tan(angle_deg * np.pi/180), ay=0, isInput=isInput)
 
     def spider_teleport(self, dy, isClick:bool):
         self.isOnPlatform = True

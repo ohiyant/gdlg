@@ -22,39 +22,39 @@ def make_random_clicks(duration:float, n_clicks:int):
         test_inputs += [t]
     return sorted(test_inputs)
 
-# def make_short_clicks(*tlist):
-#     # return sum([[t, t+0.01] for t in tlist], [])
-#     return [(t,t+0.01) for t in tlist]
-
 def make_short_double_clicks(*tlist):
     # return sum([[t, t+0.01] for t in tlist], [])
     return sum(([(t,t+0.01),(t+0.2,t+0.21)] for t in tlist), [])
 
-# def onsets_of(path:str, t_limit:float=None):
-#     onsets = detect_onsets(path, duration=t_limit)
-#     # return sum([[t,t+0.01] for t in onsets], [])
-#     # if t_limit is not None:
-#     #     return[(t,t+0.01) for t in onsets if t < t_limit]
-#     # return [(t,t+0.01) for t in onsets]
-#     return [*onsets]
+def rand_instrument():
+    return random.choice(DATASET_CLASSES)
 
+def rand_intensity():
+    return random.uniform(0,15)
+
+def rand_pitch():
+    return random.uniform(0,2000)
 
 def generate_random_seds():
     bpm = random.randint(70,120)
     duration = random.uniform(10,30)
     onsets = make_random_separated_clicks(duration)
+    return makeRandomSoundDataFromOnsets(onsets)
+
+def makeRandomSoundDataFromOnsets(onsets):
     seds = []
     for onset in onsets:
-        instrument_label = random.choice(DATASET_CLASSES)
-        intensity_db = random.uniform(-3,0)
-        pitch_hz = random.uniform(0,2000)
+        instrument_label = rand_instrument()
+        intensity_db = rand_intensity()
+        pitch_hz = rand_pitch()
         seds += [{
             "timestamp": onset,
             "instrument": instrument_label,
-            "intensity":  float(intensity_db),
+            "intensity":  intensity_db,
             "pitch_hz":   pitch_hz,
         }]
     return pd.DataFrame(seds)
+
     
 
 def generate_random_parts():

@@ -1,5 +1,5 @@
 from gen.genenv import LevelGenEnv
-from gen.gdplayer_est import GDPlayerEstimate
+from gen.gdplayer_est import GDPlayerEstimate, PlayerStateChange
 from game.gdlevel import GDLevel
 from game.gdLLEditor import GDLLEditor
 from game import vals
@@ -12,9 +12,15 @@ from sb3_contrib import MaskablePPO
 from sb3_contrib.common.wrappers import ActionMasker
 import random, numpy as np, copy, pandas as pd
 
+
+TIMING = 0.1
+
 def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0,):
     print("processing audio...")
-    if sounds_df is None: sounds_df = final_v3.process_sounds(filename,duration)
+    if sounds_df is None: 
+        sounds_df = final_v3.process_sounds(filename,duration)
+
+        # sounds_df = ad.makeRandomSoundDataFromOnsets()
     
     if not gamemode_changes or not speed_changes:
         GAMEMODES = ["cube","ball","ufo","spider"]
@@ -25,6 +31,9 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         if not gamemode_changes:
             gamemode_changes = []
             for i,part in parts_df.iterrows():
+                if i==0:
+                    gamemode_changes += [(0,"cube")]
+                    continue
                 start,end,label = part["start"], part["end"], part["label"]
                 valid_gamemodes = GAMEMODES[:]
                 if gamemode_changes:
@@ -88,26 +97,48 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
     print(f"avg_dvy = {avg_dvy}")
     return am.env
 
-def place_spikes(env:LevelGenEnv, timing=None):
-    timing = 0.1
+def place_spikes(env:LevelGenEnv, TIMING=None):
     player = env.player
     level = env.level
     
     print("\nplacing spikes...")
     for i,sc in enumerate(player.state_changes):
         if not sc.isInput: continue
-        sc_prev = player.state_changes[i-1]
-        t_click = sc.player.t
-        t_prev = sc_prev.player.t
-        
 
-        # place spike before
-        t_before = t_click - timing/2
-        dt_before = t_before-t_prev
-        placeSpikeForInput(level, dt_before, sc, sc_prev, True)
-        t_after = t_click + timing/2
-        dt_after = t_after-t_prev
-        placeSpikeForInput(level, dt_after, sc, sc_prev, False)
+        elif sc.player.gamemode == "wave":
+            sc_next = player.state_changes[i+1]
+            dtunc = sc_next.t - sc.t
+            wavePlaceSlopesForInput(level, sc, dtunc)
+
+        else:
+            sc_prev = player.state_changes[i-1]
+            t_click = sc.player.t
+            t_prev = sc_prev.player.t
+            
+
+            # place spike before
+            t_before = t_click - TIMING/2
+            dt_before = t_before-t_prev
+            placeSpikeForInput(level, dt_before, sc, sc_prev, True)
+            t_after = t_click + TIMING/2
+            dt_after = t_after-t_prev
+            placeSpikeForInput(level, dt_after, sc, sc_prev, False)
+
+def wavePlaceSlopesForInput(level:GDLevel, sc:PlayerStateChange, dtunc:float):
+    vx = sc.vx
+    vy = sc.vy
+    dx = sc.x + vx*dtunc
+    if vx == abs(vy):
+        if dx > 1:
+            start_slope_x = sc.x + 0.5
+            start_slope_y = sc.y + 0.5
+            level.add_object_from_level(289, start_slope_x, start_slope_y, "6,")
+
+    else:
+        print("not 45 degree angle")
+
+def placeSlopePair(level:GDLevel, x,y,vx,vy,)
+    
 
 def placeSpikeForInput(level, dt, sc, sc_prev, isEarly:bool):
     if dt>0:
@@ -118,6 +149,7 @@ def placeSpikeForInput(level, dt, sc, sc_prev, isEarly:bool):
             temp_player = copy.copy(real_player)
             temp_player.move_t(dt)
             temp_player.setTrajFromStateChange(sc)
+            temp_player.move_t(0.1)
 
             spike_helper(level, real_player, temp_player, isEarly)
         
@@ -125,29 +157,34 @@ def placeSpikeForInput(level, dt, sc, sc_prev, isEarly:bool):
 def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isEarly:bool):
     if isEarly: corner = (-1,1) if temp_player.vy>0 else (-1,-1)
     else: corner = (1,-1) if temp_player.vy>0 else (1,1)
-    temp_player.move_t(0.05)
 
     sw,sh = 0.2,0.4
     cornerh, cornerv = corner
     sx = temp_player.x + cornerh * (temp_player.width/2 + sw/2)
     sy = temp_player.y + cornerv * (temp_player.width/2 + sh/2)
-    invalid_spike = real_player.hitboxInPath((sx,sy,sw,sh))
-    if invalid_spike:
-        if cornerh==1: return
+    
+    _,rpy = real_player.calcXYAtT(temp_player.t)
+    spikeIsOnWrongSideOfPath = (sy-rpy) * cornerv < 0
+    if spikeIsOnWrongSideOfPath: return
+    
+    spikeIsTouchingPath = real_player.hitboxInPath((sx,sy,sw,sh))
+    if spikeIsTouchingPath:
+        # if cornerh==1: return
+        temp_player.move_t(0.05)
         spike_helper(level, real_player, temp_player, isEarly)
     else:
         rotation = 0 if cornerv==-1 else 180
-        # print(f"isEarly={isEarly} spike at {float(sx)},{float(sy)} corner={corner}")
+        print(f"isEarly={isEarly} spike at {float(sx)},{float(sy)} corner={corner}")
         level.add_spike(sx,sy, rotation=rotation)
 
-def place_corner_spike(level:GDLevel, player:GDPlayerEstimate, corner:tuple):
-    for x in corner: assert x in [-1,0,1]
-    sw,sh = 0.2,0.4
-    cornerh, cornerv = corner
-    sx = player.x + cornerh * (player.width/2 + sw/2)
-    sy = player.y + cornerv * (player.width/2 + sh/2)
+# def place_corner_spike(level:GDLevel, player:GDPlayerEstimate, corner:tuple):
+#     for x in corner: assert x in [-1,0,1]
+#     sw,sh = 0.2,0.4
+#     cornerh, cornerv = corner
+#     sx = player.x + cornerh * (player.width/2 + sw/2)
+#     sy = player.y + cornerv * (player.width/2 + sh/2)
     
-    level.add_spike(sx,sy, rotation=0 if cornerv==-1 else 180)
+#     level.add_spike(sx,sy, rotation=0 if cornerv==-1 else 180)
 
 
 
@@ -190,9 +227,9 @@ if __name__ == "__main__":
         filename="fightman.mp3", 
         song_id=127,
         show_actions=True, 
-        duration=45, 
-        gamemode_changes=[(0,"spider")],
-        speed_changes=[(0,"4x")],
+        duration=15, 
+        gamemode_changes=[(0,"wave")],
+        speed_changes=[(0,"2x")],
         # sounds_df=sounds_df
     )
     print("running pygame..."); show_pygame(env)

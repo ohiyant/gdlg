@@ -576,7 +576,7 @@ class ActionDashOrb(Action):
         # self.player.set_trajectory(new_vy = self.player.vx * math.sin(self.angle), new_ay=0)
         if self.flipGravity: self.player.flipGravity()
         # self.player.setTraj_line(self.player.vx * math.sin(self.angle))
-        self.player.setTraj_lineAngle(self.angle)
+        self.player.setTraj_lineAngle(self.angle, True)
         self.player.move_t(hold_time)
         self.player.set_trajectory(vy=0, ay=self.player.getGWithSign(), isInput=True)
         return ActionResult(willPlaceJumpNext=False, releaseX=self.player.x)
@@ -798,11 +798,11 @@ class ActionWaveClick(Action):
         hold_time = random.uniform(min(min_input_time,tunc/2), max(tunc-min_input_time,tunc/2))
         # print(f"tunc={tunc}, hold_time={hold_time}")
         assert hold_time<tunc
-        self.player.setTraj_lineAngle(self.player.gsign*45)
+        self.player.setTraj_lineAngle(self.player.gsign*45, True)
         # self.player.setTraj_wave(1)
         self.player.move_t(hold_time)
         # self.player.setTraj
-        self.player.setTraj_lineAngle(-self.player.gsign*45)
+        self.player.setTraj_lineAngle(-self.player.gsign*45, True)
         # self.player.setTraj_wave(-1)
         # self.player.move_t(tunc-hold_time)
         return ActionResult(willPlaceJumpNext=False, releaseX=self.player.x)
@@ -1128,7 +1128,7 @@ class ActionWaveFallAndGravityPortal(Action):
             gptype,
             rotationDeg = self.player.gsign*45)
         self.player.flipGravity()
-        self.player.setTraj_lineAngle(-self.player.gsign*45)
+        self.player.setTraj_lineAngle(-self.player.gsign*45, False)
         # self.player.setTraj_wave(-1)
         self.player.move_t(tunc-fall_time)
         
