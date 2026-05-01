@@ -191,7 +191,7 @@ class LevelGenEnv(gym.Env):
         action_result = chosen_action.execute()
 
         if chosen_action.isInput:
-            releaseX = rx if (rx:=action_result.releaseX) else clickX+0.5
+            releaseX = rx if (rx:=action_result.releaseX) else clickX+0.2
             if len(self.chosen_actions)>=2 and self.chosen_actions[-2].__class__.__name__ == "ActionCubeFallAndBlock": 
                 releaseX += 0.5
             self.level.add_object_from_level(2899, releaseX, self.level.start_y-20, "155,2,36,1,165,1,20,2")
