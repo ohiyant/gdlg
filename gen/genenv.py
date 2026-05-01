@@ -77,13 +77,16 @@ class LevelGenEnv(gym.Env):
         self.chosen_actions = []
         self.soundEventCounter = 0
         if self.IS_TRAINING:
+            duration = random.uniform(10,30)
+            change_ts = [*np.linspace(0,duration,5)][:-1]
             self.level = GDLevel(
-                start_gamemode="cube",
+                gamemode_changes = [(t, random.choice(vals.GAMEMODES)) for t in change_ts],
+                speed_changes = [(t, random.choice(vals.SPEEDS)) for t in change_ts],
                 start_y = 300,
             )
             # self.jumpTsLeft = ad.make_random_separated_clicks(random.uniform(10,50))[::-1]
             # self.onsetsLeft = ad.make_random_separated_clicks(random.uniform(10,50))
-            self.soundEventsDf = ad.generate_random_seds()
+            self.soundEventsDf = ad.generate_random_seds(duration)
             # self.onsetsLeft = [sed["timestamp"] for sed in self.soundEventDicts]
             self.onsetsLeft = [*self.soundEventsDf["timestamp"]]
         else:
@@ -243,6 +246,7 @@ class LevelGenEnv(gym.Env):
         ])
 
     def calc_rwd(self):
+        lastAction = self.chosen_actions[-1]
         sc = self.player.getLastNthJumpTC(1)
         prev_sc = self.player.getLastNthJumpTC(2)
 
@@ -251,10 +255,21 @@ class LevelGenEnv(gym.Env):
         else: sound_dict = self.soundEventsDf.iloc[self.soundEventCounter]
         
         prev_sound_dict = self.soundEventsDf.iloc[self.soundEventCounter-1]
-        rwd = self.score_click(sc, prev_sc, sound_dict, prev_sound_dict)
+
+        rwd = self.score_action(sc, prev_sc, sound_dict, prev_sound_dict, lastAction)
         return rwd
     
-    def score_click(self, sc:PlayerStateChange, prev_sc:PlayerStateChange, sound_dict, prev_sound_dict):
+    def score_action(self, sc:PlayerStateChange, prev_sc:PlayerStateChange, sound_dict, prev_sound_dict, action):
+        rwd = 0
+
+        lastActionName = action.__class__.__name__
+        if lastActionName in BETWEEN_ACTION_NAMES:
+            if lastActionName == ActionFallAndPlatformUntilNextClick.__name__:
+                rwd += 10
+            return 0
+        if lastActionName[-5:] == "Click":
+            rwd += 10
+        
         instrument = sound_dict["instrument"]
         intensity = sound_dict["intensity"]
         dpitch = sound_dict["pitch_hz"] - prev_sound_dict["pitch_hz"]
@@ -265,8 +280,9 @@ class LevelGenEnv(gym.Env):
         intensity_score = 0 #10 / ((abs(sc.dvy) - 10*intensity)**2 + 10)
         pitch_score = 10 if dy*dpitch>0 else 0
 
-        return instrument_score + intensity_score + pitch_score
-        
+
+        rwd += instrument_score + intensity_score + pitch_score
+        return rwd
 
     
     def getLastNthClickActionName(self,n):
@@ -492,6 +508,7 @@ class ActionOrb(Action):
             and self.genv.chosen_actions[-1] != ActionPlaceNothing.__name__:
             # print(f"not possible b/c {self.genv.getLastNthClickActionName(1)}")
             return False
+        if self.player.vx * (self.player.t-self.genv.lastClickTime) < 1: return False
         return not self.player.isOnPlatform
     
     def execute(self):
@@ -590,7 +607,17 @@ class ActionPinkDashOrbStraight(ActionDashOrb):
     def __init__(self, genv):
         super().__init__(genv, "pink", 0)
     
-    
+
+def spiderRandomTeleportPlatformUntilNextClick(action:Action, isClick:bool):
+    round_diff = action.player.y-int(action.player.y)+0.5
+    dy_int = random.randint(2,4)
+    dy = action.player.gsign*dy_int# - round_diff
+    action.player.spider_teleport(dy,isClick=isClick)
+    action.genv.floorUntilNextClick()
+    return ActionResult(willPlaceJumpNext=True)
+
+
+
 class ActionSpiderOrbUp(Action):
     DIRECTION = 1
     def __init__(self, genv):
@@ -601,18 +628,8 @@ class ActionSpiderOrbUp(Action):
         return not self.player.isOnPlatform
     
     def execute(self):
-        dy = self.player.gsign * random.randint(2,4)
         self.level.add_orb(self.player.x, self.player.y, "spider", direction=self.player.gsign)
-        self.player.spider_teleport(dy,isClick=True)
-
-        tunc = self.genv.calcTimeUntilNextClick()
-        x1 = self.player.x
-        self.player.isOnPlatform = True
-        self.player.move_t(tunc)
-        x2 = self.player.x
-        self.genv.place_floor(x1,x2)
-
-        return ActionResult(willPlaceJumpNext=True)
+        return spiderRandomTeleportPlatformUntilNextClick(self,True)
 
 
 class ActionPad(Action):
@@ -689,18 +706,7 @@ class ActionSpiderPad(ActionPad):
         else:
             self.level.add_pad(x, y - self.player.gsign*(plh/2 + padh/2), self.padtype, direction=self.player.gsign)
 
-        dy = self.player.gsign * random.randint(2,4)
-        tunc = self.genv.calcTimeUntilNextClick()
-        self.player.spider_teleport(dy, isClick=False)
-
-        x1 = self.player.x
-        self.player.isOnPlatform = True
-        self.player.move_t(tunc)
-        x2 = self.player.x
-        self.genv.place_floor(x1,x2)
-
-        return ActionResult(willPlaceJumpNext=True)
-
+        return spiderRandomTeleportPlatformUntilNextClick(self,False)
 
     
 
@@ -948,7 +954,7 @@ class ActionFallRandomFromLastJump(Action):
         tempy = self.player.y-self.player.calc_dy_traveled()
         round_diff = tempy - int(tempy) + 0.5
         for dy in range(dymin, dymax+1):
-            dyws = self.player.gsign*dy - round_diff
+            dyws = self.player.gsign * (dy-round_diff)
             # print(f"round_diff = {self.player.y}-{int(self.player.y)} + 0.5 = {round_diff}; {self.player.y} + {dyws} = {self.player.y+dyws}")
             # print(self.player.getLastJumpY() + dyws)
             if self.isPossibleForDY(dt,dyws):

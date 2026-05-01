@@ -35,9 +35,8 @@ def rand_intensity():
 def rand_pitch():
     return random.uniform(0,2000)
 
-def generate_random_seds():
+def generate_random_seds(duration):
     bpm = random.randint(70,120)
-    duration = random.uniform(10,30)
     onsets = make_random_separated_clicks(duration)
     return makeRandomSoundDataFromOnsets(onsets)
 

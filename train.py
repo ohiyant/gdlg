@@ -8,7 +8,7 @@ def main():
     env = LevelGenEnv()
     am = ActionMasker(env, lambda env:env.action_masks())
     model = MaskablePPO("MlpPolicy", am)
-    model.learn(total_timesteps=1000, progress_bar=True)
+    model.learn(total_timesteps=10000, progress_bar=True)
     model.save("gen/models/model")
 
 if __name__=="__main__": 

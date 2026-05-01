@@ -211,7 +211,12 @@ class GDPlayerEstimate:
                     gamemode = props["gamemode"]
                     self.gamemode = gamemode
                     self.width = self.getWidth()
-                    if not self.isOnPlatform: self.set_trajectory(ay = np.sign(self.ay) * self.getG())
+                    if not self.isOnPlatform: 
+                        if self.gamemode=="wave":
+                            newvy = self.gsign*self.vx * [-1,1][self.isHolding]
+                            self.set_trajectory(ay=0, vy=newvy)
+                        else:
+                            self.set_trajectory(ay = np.sign(self.ay) * self.getG())
                     self.level.add_gamemode_change(self.x, self.y, self.width, gamemode)
                 
                 elif ctype=="terminal velocity":
@@ -239,16 +244,16 @@ class GDPlayerEstimate:
         if flipGravity: self.gsign *= -1
         self.set_trajectory(vy = new_vy, ay = self.getGWithSign())
     
-    def setTraj_wave(self, direction:int):
+    def setTraj_wave(self, direction:int, isInput:bool):
         assert self.gamemode=="wave" and direction in {-1,1}
         if self.isMini: new_angle = self.gsign*60
         else: new_angle = self.gsign*45
-        self.setTraj_lineAngle(direction * new_angle)
+        self.setTraj_lineAngle(direction * new_angle, isInput)
 
     def setTraj_fall(self):
         self.isOnPlatform = False
         if self.gamemode=="wave":
-            self.setTraj_wave(-1)
+            self.setTraj_wave(-1, False)
         else:
             self.setTraj_jump(self.vy)
     
@@ -261,7 +266,7 @@ class GDPlayerEstimate:
 
     def spider_teleport(self, dy, isClick:bool):
         self.isOnPlatform = True
-        self.set_trajectory(y = self.y + dy, isInput=isClick)
+        self.set_trajectory(y = 0.5+int(self.y + dy), isInput=isClick)
         self.flipGravity()
         self.setTraj_line(0)
 
@@ -324,7 +329,10 @@ class GDPlayerEstimate:
         # gpvy_max = 13.908837889218905
         # if self.gsign*self.vy > gpvy_max:
             # self.set_trajectory(new_ay = self.getGWithSign(), new_vy=self.gsign*gpvy_max)
-        self.set_trajectory(vy=self.vy/2, ay=self.getGWithSign(), isJump=False)
+        if self.gamemode=="wave":
+            self.setTraj_wave(self.gsign * [-1,1][self.isHolding], False)
+        else:
+            self.set_trajectory(vy=self.vy/2, ay=self.getGWithSign(), isJump=False)
 
     # def setTraj_hitGravityPortal(self):
     #     self.flipGravity()

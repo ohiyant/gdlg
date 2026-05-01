@@ -13,7 +13,7 @@ from sb3_contrib.common.wrappers import ActionMasker
 import random, numpy as np, copy, pandas as pd
 
 
-TIMING = 0.1
+TIMING = 0.2
 
 def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0,):
     print("processing audio...")
@@ -30,7 +30,7 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         gamemode_changes = []
         for i,part in parts_df.iterrows():
             if i==0:
-                gamemode_changes += [(0,"cube")]
+                gamemode_changes += [(0,"ball")]
                 continue
             start,end,label = part["start"], part["end"], part["label"]
             valid_gamemodes = GAMEMODES[:]
@@ -208,7 +208,7 @@ def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlay
         spike_helper(level, real_player, temp_player, isEarly)
     else:
         rotation = 0 if cornerv==-1 else 180
-        print(f"isEarly={isEarly} spike at {float(sx)},{float(sy)} corner={corner}")
+        # print(f"isEarly={isEarly} spike at {float(sx)},{float(sy)} corner={corner}")
         level.add_spike(sx,sy, rotation=rotation)
 
 # def place_corner_spike(level:GDLevel, player:GDPlayerEstimate, corner:tuple):
@@ -261,9 +261,9 @@ if __name__ == "__main__":
         filename="fightman.mp3", 
         song_id=127,
         show_actions=True, 
-        duration=15, 
-        gamemode_changes=[(0,"wave")],
-        speed_changes=[(0,"2x")],
+        duration=30, 
+        # gamemode_changes=[(0,"wave")],
+        # speed_changes=[(0,"2x")],
         # sounds_df=sounds_df
     )
     print("running pygame..."); show_pygame(env)
