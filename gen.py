@@ -295,4 +295,4 @@ if __name__ == "__main__":
         # sounds_df=sounds_df,
     )
     print("running pygame..."); show_pygame(env)
-    print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
+    print("injecting level..."); inject_env(env, r"/Users/lugubriousgoober/Library/Application Support/GeometryDash/CCLocalLevels.dat")
