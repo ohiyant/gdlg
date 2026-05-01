@@ -277,7 +277,9 @@ class LevelGenEnv(gym.Env):
         lastActionName = self.getLastNthClickActionName(1)
         
         instrument_score = 0
-        intensity_score = 0 #10 / ((abs(sc.dvy) - 10*intensity)**2 + 10)
+        intensity_score = 0
+        intensity_score -= 0.01 * (abs(sc.dvy) - intensity) ** 2
+        intensity_score -= 0.01 * (abs(sc.vy) - 2*intensity) ** 2
         pitch_score = 10 if dy*dpitch>0 else 0
 
 
@@ -508,7 +510,9 @@ class ActionOrb(Action):
             and self.genv.chosen_actions[-1] != ActionPlaceNothing.__name__:
             # print(f"not possible b/c {self.genv.getLastNthClickActionName(1)}")
             return False
-        if self.player.vx * (self.player.t-self.genv.lastClickTime) < 1: return False
+        if self.player.vx * (self.player.t-self.genv.lastClickTime) < 1: 
+            # print(f"{self.player.vx} * ({self.player.t}-{self.genv.lastClickTime}) < 1")
+            return False
         return not self.player.isOnPlatform
     
     def execute(self):
@@ -558,8 +562,8 @@ class ActionBlackOrb(ActionOrb):
         super().__init__(genv, "black")
 
     def isPossible(self, dt:float):
-
-        return not self.player.isOnPlatform and self.player.gsign*self.player.vy > 0
+        if not super().isPossible(dt): return False
+        return self.player.gsign*self.player.vy > 0
     
 class ActionRedOrb(ActionOrb):
     DIRECTION = 1
@@ -583,6 +587,7 @@ class ActionDashOrb(Action):
 
     def isPossible(self, dt:float):
         if dt < 0.5: return False
+        if self.player.vx * (self.player.t-self.genv.lastClickTime) < 1: return False
         return not self.player.isOnPlatform
     
     def execute(self):
@@ -625,6 +630,7 @@ class ActionSpiderOrbUp(Action):
 
     def isPossible(self, dt):
         if self.genv.getLastNthClickActionName(1) == ActionBlackOrb.__name__: return False
+        if self.player.vx * (self.player.t-self.genv.lastClickTime) < 1: return False
         return not self.player.isOnPlatform
     
     def execute(self):
@@ -833,7 +839,7 @@ class ActionRobotClick(Action):
             min(minHoldTime,tunc/2), 
             min(max_hold, max(tunc-minReleaseTime,tunc/2))
         )
-        self.player.setTraj_line(self.player.gsign*ROBOT_YV)
+        self.player.setTraj_line(self.player.gsign*ROBOT_YV, isInput=True)
         self.player.move_t(hold_time)
         self.player.setTraj_fall()
         return self.genv.movePlayerFromPositiveJump()
@@ -1040,7 +1046,8 @@ class ActionPlaceNothing(Action):
         if self.player.gsign == 1 and self.player.will_hit_floor(timeUntilNextClick): # PLAYER FALLS TO FLOOR
             self.player.fall_by(-self.player.y + self.player.width/2)
             # self.player.set_trajectory(new_vy=0, new_ay=0)
-            self.player.setTraj_line(0)
+            # self.player.setTraj_line(0, isInput=False)
+            self.player.setTraj_hitPlatform()
             self.player.isOnPlatform = True
             timeUntilNextClick = self.genv.calcTimeUntilNextClick()
         self.player.move_t(timeUntilNextClick)
@@ -1055,7 +1062,8 @@ class ActionFallAndPlatformUntilNextClick(ActionFallRandomFromLastJump):
 
     def after_fall(self, timeUntilNextClick):
         x1 = self.player.x
-        self.player.setTraj_line(0)
+        # self.player.setTraj_line(0)
+        self.player.setTraj_hitPlatform()
         self.player.isOnPlatform = True
         self.player.move_t(timeUntilNextClick)
         x2 = self.player.x

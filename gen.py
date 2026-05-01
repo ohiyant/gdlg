@@ -16,7 +16,7 @@ import random, numpy as np, copy, pandas as pd
 TIMING = 0.2
 
 def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0,):
-    print("processing audio...")
+    print(f"processing audio ({filename})...")
     if sounds_df is None: 
         sounds_df = final_v3.process_sounds(filename,duration)
     
@@ -30,7 +30,7 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         gamemode_changes = []
         for i,part in parts_df.iterrows():
             if i==0:
-                gamemode_changes += [(0,"ball")]
+                gamemode_changes += [(0,"spider")]
                 continue
             start,end,label = part["start"], part["end"], part["label"]
             valid_gamemodes = GAMEMODES[:]
@@ -88,9 +88,9 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         obs,rwd,term,trunc,info = am.step(action)
         total_rwd += rwd
         if term or trunc: break
-    # print(f"total rwd: {total_rwd}")
+    print(f"total rwd: {total_rwd}")
 
-    place_spikes(am.env, TIMING=TIMING)
+    place_hazards(am.env, TIMING=TIMING)
 
     n_jump = 0
     total_dvy = 0
@@ -103,11 +103,12 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
     print(f"avg_dvy = {avg_dvy}")
     return am.env
 
-def place_spikes(env:LevelGenEnv, TIMING=None):
+def place_hazards(env:LevelGenEnv, TIMING=None):
     player = env.player
     level = env.level
-    
+    all_spikes = []
     print("\nplacing spikes...")
+
     for i,sc in enumerate(player.state_changes):
         if not sc.isInput: continue
 
@@ -119,73 +120,78 @@ def place_spikes(env:LevelGenEnv, TIMING=None):
                 dtunc = sc_next.t - sc.t
             wavePlaceSlopesForInput(level, sc, dtunc)
 
+        elif sc.dy != 0:
+            before_y = sc.y-sc.dy
+            dx = sc.width/2 + 0.1 + sc.vx*TIMING/2
+            beforeSpikeX = sc.x+dx
+            afterSpikeX = sc.x-dx 
+            before_rot = 0 if sc.dy>0 else 180
+
+            before_hitbox = (beforeSpikeX, before_y, 0.2,0.4)
+            lastClickX,_ = player.calcXYAtT(env.lastClickTime)
+            # print(sc.player.spider_teleports); print()
+            if beforeSpikeX>lastClickX and not sc.player.hitboxInPath(before_hitbox):
+                # level.add_spike(beforeSpikeX, before_y, rotation=before_rot)
+                all_spikes += [(beforeSpikeX, before_y, before_rot)]
+            after_hitbox = (afterSpikeX, sc.y, 0.2,0.4)
+            if not sc.player.hitboxInPath(after_hitbox):
+                # level.add_spike(afterSpikeX, sc.y, rotation=before_rot+180)
+                all_spikes += [(afterSpikeX, sc.y, before_rot+180)]
+
         else:
             sc_prev = player.state_changes[i-1]
             t_click = sc.player.t
             t_prev = sc_prev.player.t
             
+            # t_before = t_click - TIMING/2
+            dt_before = t_click - TIMING/2 - t_prev
+            all_spikes += [placeSpikeForInput(level, dt_before, sc, sc_prev, True)]
+            # t_after = t_click + TIMING/2
+            dt_after = t_click + TIMING/2 - t_prev
+            all_spikes += [placeSpikeForInput(level, dt_after, sc, sc_prev, False)]
+    all_spikes = [*filter(lambda x:x is not None, all_spikes)]
+    all_spikes = combine_close_spikes(all_spikes)
+    for spike in all_spikes:
+        if spike is None: continue
+        x,y,rot = spike
+        level.add_spike(x,y, rotation=rot)
 
-            # place spike before
-            t_before = t_click - TIMING/2
-            dt_before = t_before-t_prev
-            placeSpikeForInput(level, dt_before, sc, sc_prev, True)
-            t_after = t_click + TIMING/2
-            dt_after = t_after-t_prev
-            placeSpikeForInput(level, dt_after, sc, sc_prev, False)
-
-def place_slopes(level:GDLevel, sc:PlayerStateChange, slope_dy, dx):
-    vysign = -1 if sc.vy<0 else 1
-    slope_x = sc.x + dx
-    slope_y = sc.y + vysign*dx
-    rot = 90 if sc.vy<0 else 0
-    level.add_object_from_level(289, slope_x, slope_y-slope_dy, f"6,{rot}")
-    level.add_object_from_level(289, slope_x, slope_y+slope_dy, f"6,{rot+180}")
-
-def wavePlaceSlopesForInput(level:GDLevel, sc:PlayerStateChange, dtunc:float):
-    dxunc = sc.vx*dtunc
-    slope_dy = TIMING * abs(sc.vy)
-    # if abs(vx - abs(vy)) < 0.01:
-    if dxunc > 1:
-        place_slopes(level, sc, slope_dy,  0.5)
-        place_slopes(level, sc, slope_dy,  dxunc-0.5)
-        if dxunc > 2:
-            for dx in np.arange(1.5, dxunc-0.5):
-                place_slopes(level,sc,slope_dy, dx)
-
-    else:
-        rot = 90 if sc.vy<0 else 0
-        vysign = -1 if sc.vy<0 else 1
-
-        bottom_dx = 0.5 if vysign==-1 else dxunc-0.5
-        bottom_slope_x = sc.x + bottom_dx
-        bottom_slope_y = sc.y + vysign*bottom_dx
-        level.add_object_from_level(289, bottom_slope_x, bottom_slope_y-slope_dy, f"6,{rot}")
-
-        top_dx = 0.5 if vysign==1 else dxunc-0.5
-        top_slope_x = sc.x + top_dx
-        top_slope_y = sc.y + vysign*top_dx
-        level.add_object_from_level(289, top_slope_x, top_slope_y+slope_dy, f"6,{rot+180}")
-            
-
-
-    # else:
-    #     print(f"{vx} != |{vy}|; not 45 degree angle")
-
-# def placeSlopePair(level:GDLevel, x,y,vx,vy,)
-    
-
-def placeSpikeForInput(level, dt, sc, sc_prev, isEarly:bool):
-    if dt>0:
-        if sc.dy != 0:
-            pass
+def combine_close_spikes(all_spikes):
+    valid_spikes = set()
+    invalid_spike_is = set()
+    DIST_LIMIT = 1
+    for i,(x1,y1,rot1) in enumerate(all_spikes[:-1]):
+        if i in invalid_spike_is: continue
+        close_spikes = []
+        for j,(x2,y2,rot2) in enumerate(all_spikes[i+1:]):
+            if i+j+1 in invalid_spike_is: continue
+            if rot1==rot2 and ( (x2-x1)**2 + (y2-y1)**2 )**0.5 < DIST_LIMIT:
+                invalid_spike_is |= {i+j+1}
+                close_spikes += [[x2,y2]]
+        if close_spikes:
+            close_spikes += [[x1,y1]]
+            close_spikes = np.array(close_spikes)
+            print(close_spikes)
+            avg_x = np.average(close_spikes[:,0])
+            avg_y = np.average(close_spikes[:,1])
+            # vals,counts = np.unique(close_spikes[:,2], return_counts=True)
+            # rot_mode = vals[np.argmax(counts)]
+            valid_spikes |= {(avg_x,avg_y,rot1)}
         else:
-            real_player = sc_prev.player
-            temp_player = copy.copy(real_player)
-            temp_player.move_t(dt)
-            temp_player.setTrajFromStateChange(sc)
-            temp_player.move_t(0.1)
+            valid_spikes |= {(x1,y1,rot1)}
+    
+    return valid_spikes
 
-            spike_helper(level, real_player, temp_player, isEarly)
+
+def placeSpikeForInput(level:GDLevel, dt:float, sc:PlayerStateChange, sc_prev:PlayerStateChange, isEarly:bool):
+    if dt>0:
+        real_player = sc_prev.player
+        temp_player = copy.copy(real_player)
+        temp_player.move_t(dt)
+        temp_player.setTrajFromStateChange(sc)
+        temp_player.move_t(0.1)
+
+        return spike_helper(level, real_player, temp_player, isEarly)
         
 
 def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isEarly:bool):
@@ -203,23 +209,45 @@ def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlay
     
     spikeIsTouchingPath = real_player.hitboxInPath((sx,sy,sw,sh))
     if spikeIsTouchingPath:
-        # if cornerh==1: return
         temp_player.move_t(0.05)
-        spike_helper(level, real_player, temp_player, isEarly)
+        return spike_helper(level, real_player, temp_player, isEarly)
     else:
         rotation = 0 if cornerv==-1 else 180
-        # print(f"isEarly={isEarly} spike at {float(sx)},{float(sy)} corner={corner}")
-        level.add_spike(sx,sy, rotation=rotation)
+        return sx,sy,rotation
 
-# def place_corner_spike(level:GDLevel, player:GDPlayerEstimate, corner:tuple):
-#     for x in corner: assert x in [-1,0,1]
-#     sw,sh = 0.2,0.4
-#     cornerh, cornerv = corner
-#     sx = player.x + cornerh * (player.width/2 + sw/2)
-#     sy = player.y + cornerv * (player.width/2 + sh/2)
+
+def placeSlopePair(level:GDLevel, sc:PlayerStateChange, slope_dy, dx):
+    vysign = -1 if sc.vy<0 else 1
+    slope_x = sc.x + dx
+    slope_y = sc.y + vysign*dx
+    rot = 90 if sc.vy<0 else 0
+    level.add_object_from_level(289, slope_x, slope_y-slope_dy, f"6,{rot}")
+    level.add_object_from_level(289, slope_x, slope_y+slope_dy, f"6,{rot+180}")
+
+def wavePlaceSlopesForInput(level:GDLevel, sc:PlayerStateChange, dtunc:float):
+    dxunc = sc.vx*dtunc
+    slope_dy = TIMING * abs(sc.vy)
     
-#     level.add_spike(sx,sy, rotation=0 if cornerv==-1 else 180)
+    if dxunc > 1:
+        placeSlopePair(level, sc, slope_dy,  0.5)
+        placeSlopePair(level, sc, slope_dy,  dxunc-0.5)
+        if dxunc > 2:
+            for dx in np.arange(1.5, dxunc-0.5):
+                placeSlopePair(level,sc,slope_dy, dx)
+    else:
+        rot = 90 if sc.vy<0 else 0
+        vysign = -1 if sc.vy<0 else 1
 
+        bottom_dx = 0.5 if vysign==-1 else dxunc-0.5
+        bottom_slope_x = sc.x + bottom_dx
+        bottom_slope_y = sc.y + vysign*bottom_dx
+        level.add_object_from_level(289, bottom_slope_x, bottom_slope_y-slope_dy, f"6,{rot}")
+
+        top_dx = 0.5 if vysign==1 else dxunc-0.5
+        top_slope_x = sc.x + top_dx
+        top_slope_y = sc.y + vysign*top_dx
+        level.add_object_from_level(289, top_slope_x, top_slope_y+slope_dy, f"6,{rot+180}")
+            
 
 
 def preprocess_onsets(onsets):
@@ -264,7 +292,7 @@ if __name__ == "__main__":
         duration=30, 
         # gamemode_changes=[(0,"wave")],
         # speed_changes=[(0,"2x")],
-        # sounds_df=sounds_df
+        # sounds_df=sounds_df,
     )
     print("running pygame..."); show_pygame(env)
     print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")

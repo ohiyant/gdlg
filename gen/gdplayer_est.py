@@ -49,6 +49,7 @@ class GDPlayerEstimate:
         
         # self.state_changes = [PlayerStateChange(0, self.x, self.y, self.vx, self.vy, self.ay, self.width, 0,0,0,0, True, False)]
         self.state_changes = [PlayerStateChange(self, 0,0,0,0, True, False)]
+        self.spider_teleports = []
     
 
     def getG(self): return vals.getG(self.isMini,self.gamemode,self.speed)
@@ -203,7 +204,7 @@ class GDPlayerEstimate:
                 
                 if ctype=="speed change":
                     speed = props["speed"]
-                    self.set_trajectory(vx = vals.getSpeedBPS(speed), isJump=False)
+                    self.set_trajectory(vx = vals.getSpeedBPS(speed), isJump=False,isInput=False)
                     self.level.add_speed_change(self.x, self.y, self.width, speed)
                 
                 elif ctype=="gamemode change":
@@ -214,13 +215,13 @@ class GDPlayerEstimate:
                     if not self.isOnPlatform: 
                         if self.gamemode=="wave":
                             newvy = self.gsign*self.vx * [-1,1][self.isHolding]
-                            self.set_trajectory(ay=0, vy=newvy)
+                            self.set_trajectory(ay=0, vy=newvy, isJump=False,isInput=False)
                         else:
-                            self.set_trajectory(ay = np.sign(self.ay) * self.getG())
+                            self.set_trajectory(ay = np.sign(self.ay) * self.getG(), isJump=False,isInput=False)
                     self.level.add_gamemode_change(self.x, self.y, self.width, gamemode)
                 
                 elif ctype=="terminal velocity":
-                    self.set_trajectory(vy=props["velocity"], ay=0, isJump=False)
+                    self.set_trajectory(vy=props["velocity"], ay=0, isJump=False, isInput=False)
             self.move_kinematic(finalT-self.t)
         else:
             self.move_kinematic(dt)
@@ -255,20 +256,25 @@ class GDPlayerEstimate:
         if self.gamemode=="wave":
             self.setTraj_wave(-1, False)
         else:
-            self.setTraj_jump(self.vy)
+            self.set_trajectory(ay = self.getGWithSign(), isJump=False,isInput=False)
     
-    def setTraj_line(self, vy:float):
-        self.set_trajectory(vy=vy, ay=0)
+    def setTraj_hitPlatform(self):
+        self.set_trajectory(vy=0, ay=0, isJump=False,isInput=False)
+
+    def setTraj_line(self, vy:float, isInput:bool):
+        self.set_trajectory(vy=vy, ay=0, isJump=isInput,isInput=False)
     
     def setTraj_lineAngle(self, angle_deg:float, isInput:bool):
         # self.setTraj_line(self.vx * math.tan(angle_deg * np.pi/180))
-        self.set_trajectory(vy=self.vx * math.tan(angle_deg * np.pi/180), ay=0, isInput=isInput)
+        self.set_trajectory(vy=self.vx * math.tan(angle_deg * np.pi/180), ay=0, isJump=isInput,isInput=isInput)
 
     def spider_teleport(self, dy, isClick:bool):
         self.isOnPlatform = True
-        self.set_trajectory(y = 0.5+int(self.y + dy), isInput=isClick)
+        new_y = 0.5+int(self.y + dy)
+        self.spider_teleports += [(float(self.x), float(self.y), float(new_y), float(self.width))]
+        self.set_trajectory(y=new_y, vy=0, ay=0, isInput=isClick)
         self.flipGravity()
-        self.setTraj_line(0)
+        # self.setTraj_line(0, False)
 
     def setTraj_normalClick(self):
         if self.gamemode=="cube":
@@ -424,6 +430,13 @@ class GDPlayerEstimate:
             py = self.calcYAtX(x)
             if aabb( (x,py,self.width,self.width), hitbox):
                 return True
+        
+        for x,y1,y2,w in self.spider_teleports:
+            dy = abs(y2-y1)
+            miny = min(y1,y2)
+            if aabb((x,miny,w,dy),hitbox):
+                return True
+
         return False
     
 def aabb(hitbox1, hitbox2):
