@@ -154,7 +154,8 @@ class GDLevel:
 
     def add_block(self, x:float, y:float, scalex:float=1, scaley:float=1):
         self.blocks |= {(x,y,scalex,scaley)}
-        self.add_hitbox_object(1,x,y,scalex,scaley)
+        self.add_hitbox_object(1,x,y,scalex,scaley, addtl_props_str="135,1")
+        self.add_hitbox_object(211,x,y,scalex,scaley)
 
     def add_spike(self, x:float, y:float, rotation:int=0, scalex:float=1, scaley:float=1):
         """
@@ -217,6 +218,17 @@ class GDLevel:
         self.mini_portals |= {(hitbox,isMini)}
         self.add_hitbox_object(vals.getMiniPortalID(isMini), x,y,scalex,scaley)
         
+
+
+    
+    def place_pillar(self, x:float, floor_y:float, gsign:int, height=10, top=False):
+        assert gsign in {-1,1}
+        ify = int(floor_y+0.5)-0.5
+        if gsign==1: bys = np.arange(ify-height, floor_y, 1)
+        else: bys = np.arange(ify+1, ify+height, 1)
+
+        for y in bys: self.add_block(x,y)
+        if top: self.add_block(x,floor_y)
         
 
     def toXml(self):

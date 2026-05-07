@@ -69,10 +69,10 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
 
     sounds_df = sounds_df[sounds_df["timestamp"]>0.3]
     # seds,spds = ad.generate_random_seds(), ad.generate_random_parts()
-    intensities = sounds_df["intensity"]
-    print(f"\naverage of intensities: {np.average(intensities)}")
+    # intensities = sounds_df["intensity"]
+    # print(f"\naverage of intensities: {np.average(intensities)}")
     
-    print("generating level...")
+    print("\ngenerating level...")
     amenv = LevelGenEnv(start_level, sounds_df)
     am = ActionMasker(amenv, lambda env:env.action_masks())
     model = MaskablePPO.load("gen/models/model")
@@ -88,26 +88,41 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         obs,rwd,term,trunc,info = am.step(action)
         total_rwd += rwd
         if term or trunc: break
-    print(f"total rwd: {total_rwd}")
+    print(f"\ntotal rwd: {total_rwd}")
 
     place_hazards(am.env, TIMING=TIMING)
 
-    n_jump = 0
-    total_dvy = 0
-    for sc in am.env.player.state_changes:
-        if sc.isJump:
-            n_jump += 1
-            total_dvy += abs(sc.dvy)
-    avg_dvy = total_dvy/n_jump
-    print(f"n_jump = {n_jump}, len(sounds_df) = {len(sounds_df)}")
-    print(f"avg_dvy = {avg_dvy}")
+    # n_jump = 0
+    # total_dvy = 0
+    # for sc in am.env.player.state_changes:
+    #     if sc.isJump:
+    #         n_jump += 1
+    #         total_dvy += abs(sc.dvy)
+    # avg_dvy = total_dvy/n_jump
+    # print(f"n_jump = {n_jump}, len(sounds_df) = {len(sounds_df)}")
+    # print(f"avg_dvy = {avg_dvy}")
     return am.env
+
+def spikeIsOnWrongSideOfPath(player:GDPlayerEstimate, sx, sy, spike_direction):
+    rpy = player.calcYAtX(sx)
+    return (sy-rpy) * spike_direction < 0
+
+def add_spike(spikes, player:GDPlayerEstimate, spike):
+    if spike is None: 
+        return
+    sx,sy,srot = spike
+    hitbox = sx,sy,0.2,0.4
+    if player.hitboxInPath(hitbox): 
+        return
+    sdir = 1 if srot==0 else -1
+    if not spikeIsOnWrongSideOfPath(player,sx,sy,sdir):
+        spikes += [spike]
 
 def place_hazards(env:LevelGenEnv, TIMING=None):
     player = env.player
     level = env.level
     all_spikes = []
-    print("\nplacing spikes...")
+    print("placing spikes...")
 
     for i,sc in enumerate(player.state_changes):
         if not sc.isInput: continue
@@ -121,22 +136,36 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
             wavePlaceSlopesForInput(level, sc, dtunc)
 
         elif sc.dy != 0:
-            before_y = sc.y-sc.dy
             dx = sc.width/2 + 0.1 + sc.vx*TIMING/2
-            beforeSpikeX = sc.x+dx
-            afterSpikeX = sc.x-dx 
-            before_rot = 0 if sc.dy>0 else 180
+            before_sx = sc.x-dx
+            before_sy = sc.y 
+            before_rot = 180 if sc.dy>0 else 0
+            before_spike = (before_sx,before_sy,before_rot)
 
-            before_hitbox = (beforeSpikeX, before_y, 0.2,0.4)
+            after_sx = sc.x+dx
+            after_sy = sc.y-sc.dy
+            after_rot = 0 if sc.dy>0 else 180
+            after_spike = (after_sx,after_sy,after_rot)
+
             lastClickX,_ = player.calcXYAtT(env.lastClickTime)
+            if before_sx>lastClickX:
+                add_spike(all_spikes, player, before_spike)
+            add_spike(all_spikes, player, after_spike)
+
+            # before_hitbox = (before_sx, before_sy, 0.2,0.4)
             # print(sc.player.spider_teleports); print()
-            if beforeSpikeX>lastClickX and not sc.player.hitboxInPath(before_hitbox):
-                # level.add_spike(beforeSpikeX, before_y, rotation=before_rot)
-                all_spikes += [(beforeSpikeX, before_y, before_rot)]
-            after_hitbox = (afterSpikeX, sc.y, 0.2,0.4)
-            if not sc.player.hitboxInPath(after_hitbox):
-                # level.add_spike(afterSpikeX, sc.y, rotation=before_rot+180)
-                all_spikes += [(afterSpikeX, sc.y, before_rot+180)]
+            # rpy = player.calcYAtX(before_sx)
+
+            # if before_sx>lastClickX and not sc.player.hitboxInPath(before_hitbox):
+            #     # isWrongSide = spikeIsOnWrongSideOfPath(player, before_sx, before_sy, before_rot)
+            #     if not spikeIsOnWrongSideOfPath(player, before_sx, before_sy, before_rot):
+            #         all_spikes += [(before_sx, before_sy, before_rot)]
+            # after_hitbox = (after_sx, sc.y, 0.2,0.4)
+            # if not sc.player.hitboxInPath(after_hitbox):
+            #     # level.add_spike(afterSpikeX, sc.y, rotation=before_rot+180)
+            #     isWrongSide = (sc.y-rpy) * -before_cornerv < 0
+            #     if not isWrongSide: 
+            #         all_spikes += [(after_sx, sc.y, before_rot+180)]
 
         else:
             sc_prev = player.state_changes[i-1]
@@ -149,17 +178,21 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
             # t_after = t_click + TIMING/2
             dt_after = t_click + TIMING/2 - t_prev
             all_spikes += [placeSpikeForInput(level, dt_after, sc, sc_prev, False)]
+
     all_spikes = [*filter(lambda x:x is not None, all_spikes)]
     all_spikes = combine_close_spikes(all_spikes)
     for spike in all_spikes:
         if spike is None: continue
         x,y,rot = spike
+        gsign = 1 if rot==0 else -1
         level.add_spike(x,y, rotation=rot)
+        level.place_pillar(x, y-gsign, gsign=gsign, top=True)
 
 def combine_close_spikes(all_spikes):
     valid_spikes = set()
     invalid_spike_is = set()
     DIST_LIMIT = 1
+    # print(all_spikes)
     for i,(x1,y1,rot1) in enumerate(all_spikes[:-1]):
         if i in invalid_spike_is: continue
         close_spikes = []
@@ -171,7 +204,7 @@ def combine_close_spikes(all_spikes):
         if close_spikes:
             close_spikes += [[x1,y1]]
             close_spikes = np.array(close_spikes)
-            print(close_spikes)
+            # print(close_spikes)
             avg_x = np.average(close_spikes[:,0])
             avg_y = np.average(close_spikes[:,1])
             # vals,counts = np.unique(close_spikes[:,2], return_counts=True)

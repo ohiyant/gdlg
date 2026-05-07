@@ -328,17 +328,22 @@ class LevelGenEnv(gym.Env):
             return ActionResult(willPlaceJumpNext=True)
 
     def place_floor(self,x1:float,x2:float):
-        y = self.player.calc_floor_y()
-        self.level.add_block(x1,y)
-        self.level.add_block(x2,y)
-        # for x in [x1,x2]: # pillars
-        #     for y in np.arange(0.5, self.player.y-1, 1):
-        #         self.level.add_block(x,y)
+        floor_y = self.player.calc_floor_y()
+        self.level.add_block(x1,floor_y)
+        self.level.add_block(x2,floor_y)
+        rand_struct = random.randint(0,1)
+        if rand_struct==0:
+            for x in [x1,x2]: # pillars
+                # for y in np.arange(0.5, self.player.y-1, 1):
+                #     self.level.add_block(x,y)
+                self.level.place_pillar(x, floor_y, self.player.gsign)
+        elif rand_struct==1:
+            self.level.place_pillar((x1+x2)/2, floor_y, self.player.gsign)
     
         x1 = math.ceil(x1+0.5)-0.5
         x2 = math.floor(x2-0.5)+0.5
         for x in np.arange(x1,x2+1,1): # platform
-            self.level.add_block(x,y)
+            self.level.add_block(x,floor_y)
 
     def floorUntilNextClick(self):
         tunc = self.calcTimeUntilNextClick()

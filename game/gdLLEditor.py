@@ -170,3 +170,10 @@ class GDLLEditor:
         for level_xml in self.sepxml:
             if f"<k>k2</k><s>{name}" in level_xml:
                 return self.xmlToGDLevel(level_xml)
+            
+
+# if __name__=="__main__":
+#     ccllpath = r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat"
+#     gdlle = GDLLEditor(ccllpath)
+#     # lastlevel = gdlle.getGDLevelByName("layt")
+#     print(gdlle.getDecodedLevelStartString(0))
