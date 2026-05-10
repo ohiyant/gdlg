@@ -261,6 +261,9 @@ class LevelGenEnv(gym.Env):
     
     def score_action(self, sc:PlayerStateChange, prev_sc:PlayerStateChange, sound_dict, prev_sound_dict, action):
         rwd = 0
+        instrument_score = 0
+        intensity_score = 0
+        pitch_score = 0
 
         lastActionName = action.__class__.__name__
         if lastActionName in BETWEEN_ACTION_NAMES:
@@ -276,10 +279,9 @@ class LevelGenEnv(gym.Env):
         dy = 0 if prev_sc is None else sc.y - prev_sc.y
         lastActionName = self.getLastNthClickActionName(1)
         
-        instrument_score = 0
-        intensity_score = 0
-        intensity_score -= 0.01 * (abs(sc.dvy) - intensity) ** 2
-        intensity_score -= 0.01 * (abs(sc.vy) - 2*intensity) ** 2
+        k = 0.01
+        intensity_score -= k * (abs(sc.dvy) - intensity) ** 2
+        intensity_score -= k * (abs(sc.vy) - 2*intensity) ** 2
         pitch_score = 10 if dy*dpitch>0 else 0
 
 
@@ -483,15 +485,6 @@ def aabb(hitbox1, hitbox2):
     x2,y2,w2,h2 = hitbox2
     return abs(x1-x2) <= (w1+w2)/2 and abs(y1-y2) <= (h1+h2)/2
 
-def hitboxWillBeInPath(player:GDPlayerEstimate, hitbox):
-    hx,hy,hw,hh = hitbox
-    minCollisionX = hx - hw/2 - player.width/2
-    if minCollisionX<0: return False
-    for x in [*np.arange(minCollisionX, player.x, 0.1)] + [player.x]:
-        py = player.calcYAtX(x)
-        if aabb( (x,py,player.width,player.width), hitbox):
-            return True
-    return False
 
 
 
@@ -1157,4 +1150,3 @@ cat, bat = get_actions(None)
 CLICK_ACTION_NAMES = [action.__class__.__name__ for action in cat]
 BETWEEN_ACTION_NAMES = [action.__class__.__name__ for action in bat]
 ACTION_NAME_INDS = {action_name:i for i,action_name in enumerate(CLICK_ACTION_NAMES+BETWEEN_ACTION_NAMES)}
-

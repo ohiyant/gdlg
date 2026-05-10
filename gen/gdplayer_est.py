@@ -48,7 +48,7 @@ class GDPlayerEstimate:
             self.ay = -self.gsign * self.getG()
         
         # self.state_changes = [PlayerStateChange(0, self.x, self.y, self.vx, self.vy, self.ay, self.width, 0,0,0,0, True, False)]
-        self.state_changes = [PlayerStateChange(self, 0,0,0,0, True, False)]
+        self.state_changes = [PlayerStateChange(copy.deepcopy(self), 0,0,0,0, True, False)]
         self.spider_teleports = []
     
 
@@ -73,7 +73,13 @@ class GDPlayerEstimate:
         """returns the amount of time (seconds) until the player's y position changes by `dy`"""
         discr = self.vy**2 + 2*self.ay*dy
         if discr<0: return None
-        if self.ay==0: return 0 if dy==0 else None
+        # if self.ay==0: 
+        #     return 0 if dy==0 else None
+        if self.ay == 0:
+            if dy == 0: return 0
+            if self.vy == 0: return None
+            t = dy / self.vy
+            return t if t >= 0 else None
         # if self.gsign*self.vy<0 and self.gsign*dy>0: return None
         t = ( -self.vy + np.sign(self.ay) * ( discr )**0.5 ) / self.ay
         assert isinstance(t, float)
@@ -377,7 +383,7 @@ class GDPlayerEstimate:
         assert x>=0
         mrsc = self.state_changes[0]
         for sc in self.state_changes[1:]:
-            if sc.x > x: break
+            if sc.x >= x: break
             mrsc = sc
 
         dt = (x-mrsc.x) / mrsc.vx
@@ -439,12 +445,46 @@ class GDPlayerEstimate:
 
         return False
     
+    def hitboxTooCloseToPath(self, hitbox, leftOnly:bool=False):
+        hx,hy,hw,hh = hitbox
+        minCollisionX = hx - hw/2 - self.width/2
+        maxCollisionX = hx + hw/2 + self.width/2
+        if minCollisionX<0: return False
+
+        step = 1/240
+        min_dist = 0.25
+
+        if leftOnly: xs = [*np.arange(minCollisionX, self.x, step)] + [self.x]
+        else: xs = [*np.arange(minCollisionX, maxCollisionX, step)]
+
+        for x in xs:
+            py = self.calcYAtX(x)
+            if twoRectDist( (x,py,self.width,self.width), hitbox) < min_dist:
+                return True
+        
+        for x,y1,y2,w in self.spider_teleports:
+            dy = abs(y2-y1)
+            miny = min(y1,y2)
+            if twoRectDist((x,miny,w,dy),hitbox) < min_dist:
+                return True
+
+        return False
+
 def aabb(hitbox1, hitbox2):
     x1,y1,w1,h1 = hitbox1
     x2,y2,w2,h2 = hitbox2
     return abs(x1-x2) <= (w1+w2)/2 and abs(y1-y2) <= (h1+h2)/2
     
+def twoRectDist(hitbox1, hitbox2):
+    x1, y1, w1, h1 = hitbox1
+    x2, y2, w2, h2 = hitbox2
 
+    dx = abs(x1 - x2) - (w1 + w2) / 2
+    dy = abs(y1 - y2) - (h1 + h2) / 2
+    dx = max(dx, 0)
+    dy = max(dy, 0)
+
+    return math.hypot(dx, dy)
 
 """
 @dataclass
@@ -497,6 +537,7 @@ class PlayerStateChange:
     
 def make_PlayerStateChange(old_player:GDPlayerEstimate, new_y:float, new_vx:float, new_vy:float, new_ay:float, width:float, isJump:bool, isInput:bool):
     player_copy = copy.copy(old_player)
+    player_copy.state_changes = old_player.state_changes[:]
     player_copy.y = new_y
     player_copy.vx = new_vx
     player_copy.vy = new_vy

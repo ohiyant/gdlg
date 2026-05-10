@@ -13,7 +13,7 @@ from sb3_contrib.common.wrappers import ActionMasker
 import random, numpy as np, copy, pandas as pd
 
 
-TIMING = 0.2
+TIMING = 0.5
 
 def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0,):
     print(f"processing audio ({filename})...")
@@ -112,7 +112,8 @@ def add_spike(spikes, player:GDPlayerEstimate, spike):
         return
     sx,sy,srot = spike
     hitbox = sx,sy,0.2,0.4
-    if player.hitboxInPath(hitbox): 
+    # if player.hitboxInPath(hitbox): 
+    if player.hitboxTooCloseToPath(hitbox): 
         return
     sdir = 1 if srot==0 else -1
     if not spikeIsOnWrongSideOfPath(player,sx,sy,sdir):
@@ -127,7 +128,7 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
     for i,sc in enumerate(player.state_changes):
         if not sc.isInput: continue
 
-        elif sc.player.gamemode == "wave":
+        elif sc.player.gamemode == "wave": # slope
             if i+1==len(player.state_changes):
                 dtunc = 0.5
             else:
@@ -135,7 +136,7 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
                 dtunc = sc_next.t - sc.t
             wavePlaceSlopesForInput(level, sc, dtunc)
 
-        elif sc.dy != 0:
+        elif sc.dy != 0: # teleport
             dx = sc.width/2 + 0.1 + sc.vx*TIMING/2
             before_sx = sc.x-dx
             before_sy = sc.y 
@@ -152,35 +153,19 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
                 add_spike(all_spikes, player, before_spike)
             add_spike(all_spikes, player, after_spike)
 
-            # before_hitbox = (before_sx, before_sy, 0.2,0.4)
-            # print(sc.player.spider_teleports); print()
-            # rpy = player.calcYAtX(before_sx)
-
-            # if before_sx>lastClickX and not sc.player.hitboxInPath(before_hitbox):
-            #     # isWrongSide = spikeIsOnWrongSideOfPath(player, before_sx, before_sy, before_rot)
-            #     if not spikeIsOnWrongSideOfPath(player, before_sx, before_sy, before_rot):
-            #         all_spikes += [(before_sx, before_sy, before_rot)]
-            # after_hitbox = (after_sx, sc.y, 0.2,0.4)
-            # if not sc.player.hitboxInPath(after_hitbox):
-            #     # level.add_spike(afterSpikeX, sc.y, rotation=before_rot+180)
-            #     isWrongSide = (sc.y-rpy) * -before_cornerv < 0
-            #     if not isWrongSide: 
-            #         all_spikes += [(after_sx, sc.y, before_rot+180)]
-
-        else:
+        else: # 2 spikes
             sc_prev = player.state_changes[i-1]
             t_click = sc.player.t
             t_prev = sc_prev.player.t
             
-            # t_before = t_click - TIMING/2
             dt_before = t_click - TIMING/2 - t_prev
-            all_spikes += [placeSpikeForInput(level, dt_before, sc, sc_prev, True)]
-            # t_after = t_click + TIMING/2
+            all_spikes += [placeSpikeForInput(dt_before, sc, sc_prev, True)]
+
             dt_after = t_click + TIMING/2 - t_prev
-            all_spikes += [placeSpikeForInput(level, dt_after, sc, sc_prev, False)]
+            all_spikes += [placeSpikeForInput(dt_after, sc, sc_prev, False)]
 
     all_spikes = [*filter(lambda x:x is not None, all_spikes)]
-    all_spikes = combine_close_spikes(all_spikes)
+    # all_spikes = combine_close_spikes(all_spikes)
     for spike in all_spikes:
         if spike is None: continue
         x,y,rot = spike
@@ -216,18 +201,19 @@ def combine_close_spikes(all_spikes):
     return valid_spikes
 
 
-def placeSpikeForInput(level:GDLevel, dt:float, sc:PlayerStateChange, sc_prev:PlayerStateChange, isEarly:bool):
+def placeSpikeForInput(dt:float, sc:PlayerStateChange, sc_prev:PlayerStateChange, isEarly:bool):
     if dt>0:
         real_player = sc_prev.player
-        temp_player = copy.copy(real_player)
+        temp_player = copy.deepcopy(real_player)
         temp_player.move_t(dt)
         temp_player.setTrajFromStateChange(sc)
         temp_player.move_t(0.1)
 
-        return spike_helper(level, real_player, temp_player, isEarly)
+        return spike_helper(real_player, temp_player, isEarly)
         
 
-def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isEarly:bool):
+def spike_helper(real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isEarly:bool, recur_depth=0):
+    if recur_depth > 25: return
     if isEarly: corner = (-1,1) if temp_player.vy>0 else (-1,-1)
     else: corner = (1,-1) if temp_player.vy>0 else (1,1)
 
@@ -240,10 +226,11 @@ def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlay
     spikeIsOnWrongSideOfPath = (sy-rpy) * cornerv < 0
     if spikeIsOnWrongSideOfPath: return
     
-    spikeIsTouchingPath = real_player.hitboxInPath((sx,sy,sw,sh))
-    if spikeIsTouchingPath:
-        temp_player.move_t(0.05)
-        return spike_helper(level, real_player, temp_player, isEarly)
+    # spikeIsTouchingPath = real_player.hitboxInPath((sx,sy,sw,sh))
+    spikeIsTooCloseToPath = real_player.hitboxTooCloseToPath((sx,sy,sw,sh))
+    if spikeIsTooCloseToPath: return
+        # temp_player.move_t(0.05)
+        # return spike_helper(real_player, temp_player, isEarly, recur_depth=recur_depth+1)
     else:
         rotation = 0 if cornerv==-1 else 180
         return sx,sy,rotation
