@@ -13,24 +13,25 @@ from sb3_contrib.common.wrappers import ActionMasker
 import random, numpy as np, copy, pandas as pd
 
 
-TIMING = 0.5
+TIMING = 0.2
 
-def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0,):
-    print(f"processing audio ({filename})...")
+def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0, start_gamemode:str=None):
     if sounds_df is None: 
+        print(f"processing audio ({filename})...")
         sounds_df = final_v3.process_sounds(filename,duration)
     
     GAMEMODES = ["cube","ball","ufo","spider"]
     SPEEDS = ["0.5x","1x","2x","3x","4x"]
 
-    if not gamemode_changes or not speed_changes:
+    # FIX: use `is None` instead of falsy check so empty lists are respected
+    if gamemode_changes is None or speed_changes is None:
         parts_df = final_v3.process_parts(filename,duration)
         
-    if not gamemode_changes:
+    if gamemode_changes is None:
         gamemode_changes = []
         for i,part in parts_df.iterrows():
-            if i==0:
-                gamemode_changes += [(0,"spider")]
+            if start_gamemode is not None and i==0:
+                gamemode_changes += [(0,start_gamemode)]
                 continue
             start,end,label = part["start"], part["end"], part["label"]
             valid_gamemodes = GAMEMODES[:]
@@ -39,7 +40,7 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
             gamemode = random.choice(valid_gamemodes)
             gamemode_changes += [(start, gamemode)]
     # print(parts_df); quit()
-    if not speed_changes:
+    if speed_changes is None:
         speed_changes = []
         bpm = final_v3.get_bpm(filename)
         # bpm_speed = "slow" if bpm<90 else "medium" if bpm<120 else "high" if bpm<150 else "super high"
@@ -50,9 +51,6 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
 
         for i,part in parts_df.iterrows():
             start,end,label = part["start"], part["end"], part["label"]
-            # valid_speeds = allowed_speeds[:]
-            # if speed_changes:
-            #     valid_speeds.remove(speed_changes[-1][1])
             if label != "transition":
                 speed = allowed_speeds[["low","medium","high"].index(label)]
                 speed_changes += [(start, speed)]
@@ -60,17 +58,12 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
     start_level = GDLevel(
         start_y = start_y,
         song_id = song_id,
-        # start_gamemode = start_gamemode,
-        # start_speed = start_speed,
         gamemode_changes = gamemode_changes,
         speed_changes = speed_changes,
     )
     start_level.add_object_from_level(2899, -0.5, start_level.start_y, "155,2,36,1,165,1,20,2")
 
     sounds_df = sounds_df[sounds_df["timestamp"]>0.3]
-    # seds,spds = ad.generate_random_seds(), ad.generate_random_parts()
-    # intensities = sounds_df["intensity"]
-    # print(f"\naverage of intensities: {np.average(intensities)}")
     
     print("\ngenerating level...")
     amenv = LevelGenEnv(start_level, sounds_df)
@@ -92,32 +85,25 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
 
     place_hazards(am.env, TIMING=TIMING)
 
-    # n_jump = 0
-    # total_dvy = 0
-    # for sc in am.env.player.state_changes:
-    #     if sc.isJump:
-    #         n_jump += 1
-    #         total_dvy += abs(sc.dvy)
-    # avg_dvy = total_dvy/n_jump
-    # print(f"n_jump = {n_jump}, len(sounds_df) = {len(sounds_df)}")
-    # print(f"avg_dvy = {avg_dvy}")
     return am.env
 
 def spikeIsOnWrongSideOfPath(player:GDPlayerEstimate, sx, sy, spike_direction):
     rpy = player.calcYAtX(sx)
-    return (sy-rpy) * spike_direction < 0
+    return (rpy-sy) * spike_direction < 0
 
-def add_spike(spikes, player:GDPlayerEstimate, spike):
+def add_spike(level:GDLevel, spikes, player:GDPlayerEstimate, spike):
     if spike is None: 
         return
     sx,sy,srot = spike
     hitbox = sx,sy,0.2,0.4
-    # if player.hitboxInPath(hitbox): 
     if player.hitboxTooCloseToPath(hitbox): 
+        print(f"spike {hitbox} too close to path")
+        level.invalid_spikes += [hitbox]
         return
     sdir = 1 if srot==0 else -1
     if not spikeIsOnWrongSideOfPath(player,sx,sy,sdir):
         spikes += [spike]
+    else: print(f"spike {hitbox} on wrong side of path")
 
 def place_hazards(env:LevelGenEnv, TIMING=None):
     player = env.player
@@ -126,7 +112,9 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
     print("placing spikes...")
 
     for i,sc in enumerate(player.state_changes):
-        if not sc.isInput: continue
+        if not sc.isInput: 
+            print(f"{sc} is not input")
+            continue
 
         elif sc.player.gamemode == "wave": # slope
             if i+1==len(player.state_changes):
@@ -137,37 +125,42 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
             wavePlaceSlopesForInput(level, sc, dtunc)
 
         elif sc.dy != 0: # teleport
+            print(f"teleport: {sc}")
             dx = sc.width/2 + 0.1 + sc.vx*TIMING/2
             before_sx = sc.x-dx
-            before_sy = sc.y 
+            before_sy = sc.y
             before_rot = 180 if sc.dy>0 else 0
-            before_spike = (before_sx,before_sy,before_rot)
 
             after_sx = sc.x+dx
             after_sy = sc.y-sc.dy
             after_rot = 0 if sc.dy>0 else 180
+
+            before_spike = (before_sx,before_sy,before_rot)
             after_spike = (after_sx,after_sy,after_rot)
+            # lastClickX,_ = player.calcXYAtT(env.lastClickTime)
+            # if before_sx>lastClickX:
+            add_spike(level, all_spikes, player, before_spike)
+            add_spike(level, all_spikes, player, after_spike)
 
-            lastClickX,_ = player.calcXYAtT(env.lastClickTime)
-            if before_sx>lastClickX:
-                add_spike(all_spikes, player, before_spike)
-            add_spike(all_spikes, player, after_spike)
-
-        else: # 2 spikes
+        elif i>0: # 2 spikes
+            print(f"2 spikes: {sc}")
             sc_prev = player.state_changes[i-1]
             t_click = sc.player.t
             t_prev = sc_prev.player.t
             
             dt_before = t_click - TIMING/2 - t_prev
-            all_spikes += [placeSpikeForInput(dt_before, sc, sc_prev, True)]
+            # FIX: pass full player so spike_helper validates against the complete path
+            result = placeSpikeForInput(level, dt_before, sc, sc_prev, True, player)
+            if result is not None:
+                all_spikes.append(result)
 
             dt_after = t_click + TIMING/2 - t_prev
-            all_spikes += [placeSpikeForInput(dt_after, sc, sc_prev, False)]
+            result = placeSpikeForInput(level, dt_after, sc, sc_prev, False, player)
+            if result is not None:
+                all_spikes.append(result)
 
-    all_spikes = [*filter(lambda x:x is not None, all_spikes)]
-    # all_spikes = combine_close_spikes(all_spikes)
+    all_spikes = combine_close_spikes(all_spikes)
     for spike in all_spikes:
-        if spike is None: continue
         x,y,rot = spike
         gsign = 1 if rot==0 else -1
         level.add_spike(x,y, rotation=rot)
@@ -177,7 +170,6 @@ def combine_close_spikes(all_spikes):
     valid_spikes = set()
     invalid_spike_is = set()
     DIST_LIMIT = 1
-    # print(all_spikes)
     for i,(x1,y1,rot1) in enumerate(all_spikes[:-1]):
         if i in invalid_spike_is: continue
         close_spikes = []
@@ -189,11 +181,8 @@ def combine_close_spikes(all_spikes):
         if close_spikes:
             close_spikes += [[x1,y1]]
             close_spikes = np.array(close_spikes)
-            # print(close_spikes)
             avg_x = np.average(close_spikes[:,0])
             avg_y = np.average(close_spikes[:,1])
-            # vals,counts = np.unique(close_spikes[:,2], return_counts=True)
-            # rot_mode = vals[np.argmax(counts)]
             valid_spikes |= {(avg_x,avg_y,rot1)}
         else:
             valid_spikes |= {(x1,y1,rot1)}
@@ -201,19 +190,18 @@ def combine_close_spikes(all_spikes):
     return valid_spikes
 
 
-def placeSpikeForInput(dt:float, sc:PlayerStateChange, sc_prev:PlayerStateChange, isEarly:bool):
-    if dt>0:
-        real_player = sc_prev.player
-        temp_player = copy.deepcopy(real_player)
+def placeSpikeForInput(level:GDLevel, dt:float, sc:PlayerStateChange, sc_prev:PlayerStateChange, isEarly:bool, full_player:GDPlayerEstimate):
+    if dt > 0:
+        temp_player = copy.deepcopy(sc_prev.player)
         temp_player.move_t(dt)
         temp_player.setTrajFromStateChange(sc)
         temp_player.move_t(0.1)
+        # temp_player.move_t(TIMING/2)
 
-        return spike_helper(real_player, temp_player, isEarly)
+        return spike_helper(level, full_player, temp_player, isEarly)
         
 
-def spike_helper(real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isEarly:bool, recur_depth=0):
-    if recur_depth > 25: return
+def spike_helper(level:GDLevel, real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isEarly:bool, recur_depth=0):
     if isEarly: corner = (-1,1) if temp_player.vy>0 else (-1,-1)
     else: corner = (1,-1) if temp_player.vy>0 else (1,1)
 
@@ -222,15 +210,24 @@ def spike_helper(real_player:GDPlayerEstimate, temp_player:GDPlayerEstimate, isE
     sx = temp_player.x + cornerh * (temp_player.width/2 + sw/2)
     sy = temp_player.y + cornerv * (temp_player.width/2 + sh/2)
     
-    _,rpy = real_player.calcXYAtT(temp_player.t)
+    max_t = real_player.state_changes[-1].t
+    clamp_t = min(temp_player.t, max_t)
+    _,rpy = real_player.calcXYAtT(clamp_t)
+
     spikeIsOnWrongSideOfPath = (sy-rpy) * cornerv < 0
     if spikeIsOnWrongSideOfPath: return
     
-    # spikeIsTouchingPath = real_player.hitboxInPath((sx,sy,sw,sh))
-    spikeIsTooCloseToPath = real_player.hitboxTooCloseToPath((sx,sy,sw,sh))
-    if spikeIsTooCloseToPath: return
-        # temp_player.move_t(0.05)
-        # return spike_helper(real_player, temp_player, isEarly, recur_depth=recur_depth+1)
+    spike_hitbox = (sx,sy,sw,sh)
+    # print(f"rpy = {rpy}")
+    spikeIsTooCloseToPath = real_player.hitboxTooCloseToPath(spike_hitbox)
+
+    if spikeIsTooCloseToPath: 
+        # print(f"spike {spike_hitbox} too close to path")
+        if recur_depth > 25: 
+            level.invalid_spikes += [spike_hitbox]
+            return
+        temp_player.move_t(0.05)
+        return spike_helper(level, real_player, temp_player, isEarly, recur_depth+1)
     else:
         rotation = 0 if cornerv==-1 else 180
         return sx,sy,rotation
@@ -267,18 +264,13 @@ def wavePlaceSlopesForInput(level:GDLevel, sc:PlayerStateChange, dtunc:float):
         top_slope_x = sc.x + top_dx
         top_slope_y = sc.y + vysign*top_dx
         level.add_object_from_level(289, top_slope_x, top_slope_y+slope_dy, f"6,{rot+180}")
-            
 
 
 def preprocess_onsets(onsets):
     new_onsets = []
     for o in onsets:
         if o < 0.3: continue
-        # if len(new_onsets)>= 1 and o-new_onsets[-1] < 0.05: continue
-        # if len(new_onsets)>= 2 and o-new_onsets[-2] < 0.2: continue
         new_onsets += [o]
-    # print(f"preprocessed onsets: {new_onsets}")
-    # quit()
     return new_onsets
             
 
@@ -302,14 +294,13 @@ def show_pygame(env:LevelGenEnv):
     sim.show_level_with_pygame(env.level,input_pos=input_pos, path=path)
 
 if __name__ == "__main__":
-    # inputs = [0.5,1,2,3,4,5]
-    # sounds = [{"timestamp":t,"instrument":"piano","intensity":1.5,"pitch_hz":10} for t in inputs]
-    # sounds_df = pd.DataFrame(sounds)
+    # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,4])
     env = generate_level(
         filename="fightman.mp3", 
         song_id=127,
         show_actions=True, 
         duration=30, 
+        start_gamemode="cube"
         # gamemode_changes=[(0,"wave")],
         # speed_changes=[(0,"2x")],
         # sounds_df=sounds_df,

@@ -48,6 +48,8 @@ class GDLevel:
         self.gravity_portals = set() # (hitbox, type)
         self.speed_portals = set() # (hitbox, speed)
         self.mini_portals = set() # (hitbox, isMini)
+        
+        self.invalid_spikes = []
 
         self.used_pads = set()
         self.speed_changes = speed_changes # (time, speed)

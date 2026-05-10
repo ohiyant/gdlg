@@ -170,6 +170,13 @@ def show_level_with_pygame(level:GDLevel, input_pos:list[tuple]=None, path:list[
             if is_visible(*hitbox):
                 x,y,w,h = hitbox
                 pygame.draw.rect(screen, color=COLOR_SPIKE, rect=screen_rect(x,y,w,h))
+
+        invscol = 235, 52, 180
+        for hitbox in level.invalid_spikes:
+            if is_visible(*hitbox):
+                x,y,w,h = hitbox
+                pygame.draw.rect(screen, color=invscol, rect=screen_rect(x,y,w,h))
+
         
         for pad in level.pads:
             hitbox,padtype = pad["hitbox"], pad["type"]

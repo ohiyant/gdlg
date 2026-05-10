@@ -278,7 +278,7 @@ class GDPlayerEstimate:
         self.isOnPlatform = True
         new_y = 0.5+int(self.y + dy)
         self.spider_teleports += [(float(self.x), float(self.y), float(new_y), float(self.width))]
-        self.set_trajectory(y=new_y, vy=0, ay=0, isInput=isClick)
+        self.set_trajectory(y=new_y, vy=0, ay=0, isInput=isClick, isJump=True)
         self.flipGravity()
         # self.setTraj_line(0, False)
 
@@ -452,20 +452,26 @@ class GDPlayerEstimate:
         if minCollisionX<0: return False
 
         step = 1/240
-        min_dist = 0.25
+        min_dist = 1
 
         if leftOnly: xs = [*np.arange(minCollisionX, self.x, step)] + [self.x]
         else: xs = [*np.arange(minCollisionX, maxCollisionX, step)]
 
         for x in xs:
             py = self.calcYAtX(x)
-            if twoRectDist( (x,py,self.width,self.width), hitbox) < min_dist:
+            plhitbox = (x,py,self.width,self.width)
+            trd = twoRectDist( plhitbox, hitbox)
+            # print(f"twoRectDist({plhitbox},{hitbox}) = {trd}")
+            if trd < min_dist:
                 return True
         
         for x,y1,y2,w in self.spider_teleports:
             dy = abs(y2-y1)
             miny = min(y1,y2)
-            if twoRectDist((x,miny,w,dy),hitbox) < min_dist:
+            plhitbox = (x,miny,w,dy)
+            trd = twoRectDist(plhitbox,hitbox)
+            # print(f"twoRectDist({plhitbox},{hitbox}) = {trd}")
+            if trd < min_dist:
                 return True
 
         return False
@@ -530,7 +536,24 @@ class PlayerStateChange:
     @property
     def ay(self): return self.player.ay
     @property
-    def width(self): return self.player.width
+    def width(self): return self.player.width   
+    
+    def __str__(self):
+        return "PlayerStateChange(" + ", ".join([
+            f"t={self.t}",
+            f"x={self.x}",
+            f"y={self.y}",
+            f"vx={self.vx}",
+            f"vy={self.vy}",
+            f"ay={self.ay}",
+            f"width={self.width}",
+            f"dy={self.dy}",
+            f"dvx={self.dvx}",
+            f"dvy={self.dvy}",
+            f"day={self.day}",
+            f"isJump={self.isJump}",
+            f"isInput={self.isInput}"
+        ])+")"
 
 
 
@@ -545,13 +568,6 @@ def make_PlayerStateChange(old_player:GDPlayerEstimate, new_y:float, new_vx:floa
     player_copy.width = width
 
     return PlayerStateChange(
-        # t = old_player.t,
-        # x = old_player.x, 
-        # y = new_y, 
-        # vx = new_vx,
-        # vy = new_vy, 
-        # ay = new_ay,
-        # width = width,
         player = player_copy,
         
         dy = new_y - old_player.y,
