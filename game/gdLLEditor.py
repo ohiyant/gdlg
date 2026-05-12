@@ -172,8 +172,10 @@ class GDLLEditor:
                 return self.xmlToGDLevel(level_xml)
             
 
-# if __name__=="__main__":
-#     ccllpath = r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat"
-#     gdlle = GDLLEditor(ccllpath)
-#     # lastlevel = gdlle.getGDLevelByName("layt")
-#     print(gdlle.getDecodedLevelStartString(0))
+if __name__=="__main__":
+    ccllpath = r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat"
+    gdlle = GDLLEditor(ccllpath)
+    # lastlevel = gdlle.getGDLevelByName("layt")
+    # print(gdlle.getDecodedLevelStartString(0))
+    with open("cclltxt.txt", "w") as f:
+        f.write("\n".join(gdlle.sepxml))

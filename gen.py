@@ -20,12 +20,13 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         print(f"processing audio ({filename})...")
         sounds_df = final_v3.process_sounds(filename,duration)
     
-    GAMEMODES = ["cube","ball","ufo","spider"]
+    GAMEMODES = ["cube","ball","spider","wave"]
     SPEEDS = ["0.5x","1x","2x","3x","4x"]
 
     # FIX: use `is None` instead of falsy check so empty lists are respected
     if gamemode_changes is None or speed_changes is None:
         parts_df = final_v3.process_parts(filename,duration)
+        print(f"Song parts: \n{parts_df}")
         
     if gamemode_changes is None:
         gamemode_changes = []
@@ -97,13 +98,13 @@ def add_spike(level:GDLevel, spikes, player:GDPlayerEstimate, spike):
     sx,sy,srot = spike
     hitbox = sx,sy,0.2,0.4
     if player.hitboxTooCloseToPath(hitbox): 
-        print(f"spike {hitbox} too close to path")
+        # print(f"spike {hitbox} too close to path")
         level.invalid_spikes += [hitbox]
         return
     sdir = 1 if srot==0 else -1
     if not spikeIsOnWrongSideOfPath(player,sx,sy,sdir):
         spikes += [spike]
-    else: print(f"spike {hitbox} on wrong side of path")
+    # else: print(f"spike {hitbox} on wrong side of path")
 
 def place_hazards(env:LevelGenEnv, TIMING=None):
     player = env.player
@@ -113,7 +114,7 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
 
     for i,sc in enumerate(player.state_changes):
         if not sc.isInput: 
-            print(f"{sc} is not input")
+            # print(f"{sc} is not input")
             continue
 
         elif sc.player.gamemode == "wave": # slope
@@ -125,7 +126,7 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
             wavePlaceSlopesForInput(level, sc, dtunc)
 
         elif sc.dy != 0: # teleport
-            print(f"teleport: {sc}")
+            # print(f"teleport: {sc}")
             dx = sc.width/2 + 0.1 + sc.vx*TIMING/2
             before_sx = sc.x-dx
             before_sy = sc.y
@@ -143,7 +144,7 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
             add_spike(level, all_spikes, player, after_spike)
 
         elif i>0: # 2 spikes
-            print(f"2 spikes: {sc}")
+            # print(f"2 spikes: {sc}")
             sc_prev = player.state_changes[i-1]
             t_click = sc.player.t
             t_prev = sc_prev.player.t
@@ -164,7 +165,8 @@ def place_hazards(env:LevelGenEnv, TIMING=None):
         x,y,rot = spike
         gsign = 1 if rot==0 else -1
         level.add_spike(x,y, rotation=rot)
-        level.place_pillar(x, y-gsign, gsign=gsign, top=True)
+        level.add_spike(x, y-gsign, rotation=rot+180)
+        # level.place_pillar(x, y-gsign, gsign=gsign, top=True)
 
 def combine_close_spikes(all_spikes):
     valid_spikes = set()
@@ -297,13 +299,22 @@ if __name__ == "__main__":
     # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,4])
     env = generate_level(
         filename="fightman.mp3", 
-        song_id=127,
+        song_id=77065,
         show_actions=True, 
-        duration=30, 
-        start_gamemode="cube"
-        # gamemode_changes=[(0,"wave")],
-        # speed_changes=[(0,"2x")],
+        duration=60,
+        # start_gamemode="cube"
+        gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
+        speed_changes=[(0,"0.5x"), (8.8,"2x"), (27,"3x"), (45.5,"1x"), (64,"0.5x")],
         # sounds_df=sounds_df,
     )
     print("running pygame..."); show_pygame(env)
     print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
+
+"""
+77065.mp3
+2745.5819186951735
+2665.557449386813
+
+fightman.mp3
+1791.0686035455424
+"""

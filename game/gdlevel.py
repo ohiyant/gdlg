@@ -234,18 +234,30 @@ class GDLevel:
         
 
     def toXml(self):
+        """
+        Converts the level into an XML that can be injected into the user's local game data\n
+        `start_group` is the group assigned to the object that controls the starting y position of the player in the level.
+        """
         start_group = 1
+
+        # The level start string contains the song offset and start group
         levelStartStr = f"kS38,1_40_2_125_3_255_11_255_12_255_13_255_4_-1_6_1000_7_1_15_1_18_0_8_1|1_0_2_102_3_255_11_255_12_255_13_255_4_-1_6_1001_7_1_15_1_18_0_8_1|1_0_2_102_3_255_11_255_12_255_13_255_4_-1_6_1009_7_1_15_1_18_0_8_1|1_255_2_255_3_255_11_255_12_255_13_255_4_-1_6_1002_5_1_7_1_15_1_18_0_8_1|1_40_2_125_3_255_11_255_12_255_13_255_4_-1_6_1013_7_1_15_1_18_0_8_1|1_40_2_125_3_255_11_255_12_255_13_255_4_-1_6_1014_7_1_15_1_18_0_8_1|1_255_2_225_3_161_11_255_12_255_13_255_4_-1_6_1005_5_1_7_1_15_1_18_0_8_1|1_255_2_225_3_161_11_255_12_255_13_255_4_-1_6_1006_5_1_7_1_15_1_18_0_8_1|1_255_2_255_3_255_11_255_12_255_13_255_4_-1_6_1004_7_1_15_1_18_0_8_1|1_255_2_255_3_255_11_255_12_255_13_255_4_-1_6_1010_7_1_15_1_18_0_8_1|1_255_2_255_3_255_11_255_12_255_13_255_4_-1_6_1007_7_1_15_1_18_0_8_1|1_255_2_255_3_255_11_255_12_255_13_255_4_-1_6_1003_7_1_15_1_18_0_8_1|1_255_2_255_3_255_11_255_12_255_13_255_4_-1_6_1012_7_1_15_1_18_0_8_1|1_255_2_255_3_255_11_255_12_255_13_255_4_-1_6_1011_7_1_15_1_18_0_8_1|,kA13,{str(self.song_offset)},kA15,0,kA16,0,kA14,,kA6,0,kA7,0,kA25,0,kA17,0,kA18,0,kS39,0,kA2,0,kA3,0,kA8,0,kA4,0,kA9,0,kA10,0,kA22,0,kA23,0,kA24,0,kA27,1,kA40,1,kA41,1,kA42,1,kA28,0,kA29,0,kA31,1,kA32,1,kA36,{start_group},kA43,0,kA44,0,kA45,1,kA46,0,kA33,1,kA34,1,kA35,0,kA37,1,kA38,1,kA39,1,kA19,0,kA26,0,kA20,0,kA21,0,kA11,0;"
+        
+        # BUILD OBJECTS STRING
         objectsStr = ""
         for id,x,y,props_str in self.all_objects:
             objectsStr += f"1,{id},2,{x*30},3,{y*30}"
             if props_str: objectsStr += f",{props_str}"
             # if props: objectsStr += ","+",".join(f"{k},{v}" for k,v in props.items())
             objectsStr += ";"
+
+        # ADD START OBJECT TO CONTROL THE PLAYER'S STARTING Y POSITION
         objectsStr += f"1,3802,2,-15,3,{self.start_y*30},57,{start_group},155,1;"
 
+        # ADD levelStartStr AND objectsStr AND ENCODE THE STRING
         startLevelString = encode_level(levelStartStr+objectsStr)
 
+        # MAKE LEVEL INTO PYTHON DICTIONARY
         lvl_dict = {
             "kCEK":4,
             "k2":self.name,
@@ -256,6 +268,7 @@ class GDLevel:
             'k101': '0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0', 'k11': 499, 'k80': 13, 'k27': 499, 'k50': 45, 'k47': True, 'kI1': 0, 'kI2': 0, 'kI3': 1, "kI6": "<d><k>0</k><s>0</s><k>1</k><s>0</s><k>2</k><s>0</s><k>3</k><s>0</s><k>4</k><s>0</s><k>5</k><s>0</s><k>6</k><s>0</s><k>7</k><s>0</s><k>8</k><s>0</s><k>9</k><s>0</s><k>10</k><s>0</s><k>11</k><s>0</s><k>12</k><s>0</s><k>13</k><s>0</s></d>"
         }
 
+        # CONVERT THE PYTHON DICTIONARY INTO CORRECT XML FORMAT 
         xml = "<k>k_0</k><d>"
         for k,v in lvl_dict.items():
             if k=="kI6": xml += "<k>kI6</k>"+v 

@@ -142,9 +142,13 @@ class LevelGenEnv(gym.Env):
                 mask[i] = False
                 if logIP: print(f"{aname}: onlyPlacePad")
 
+            elif aname == ActionSpiderPad.__name__ and self.player.speed=="0.5x":
+                mask[i] = False
+
             else:
                 mask[i] = action.isPossible(dtNext)
                 if logIP: print(f"{aname}: isPossible = {mask[i]}")
+            
 
         
         if self.isPlacingJump and not (self.player.gamemode=="cube" and self.player.isOnPlatform):
@@ -378,7 +382,7 @@ FALL_LIMIT = 6
 FALL_LIMIT_SHIP = 10
 
 DOUBLE_CLICK_TIME_LIMIT = 0.05
-TRIPLE_CLICK_TIME_LIMIT = 0.15
+TRIPLE_CLICK_TIME_LIMIT = 0.10
 
 
 def get_actions(genv):
@@ -598,7 +602,9 @@ class ActionDashOrb(Action):
         # self.player.setTraj_line(self.player.vx * math.sin(self.angle))
         self.player.setTraj_lineAngle(self.angle, True)
         self.player.move_t(hold_time)
-        self.player.set_trajectory(vy=0, ay=self.player.getGWithSign(), isInput=True)
+        if self.player.gamemode == "wave":
+            self.player.set_trajectory(vy=-self.player.gsign*self.player.vx, ay=0, isInput=True)
+        else: self.player.set_trajectory(vy=0, ay=self.player.getGWithSign(), isInput=True)
         return ActionResult(willPlaceJumpNext=False, releaseX=self.player.x)
 
 class ActionGreenDashOrbStraight(ActionDashOrb):
@@ -1104,6 +1110,7 @@ class ActionCubeFallAndBlock(Action):
             return False
         # if self.genv.jumpTsLeft[1] - self.genv.jumpTsLeft[0] < DOUBLE_CLICK_TIME_LIMIT:
         #     return False
+        print("ActionCubeFallAndBlock possible")
         return True
     
     def execute(self):

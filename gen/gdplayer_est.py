@@ -162,13 +162,11 @@ class GDPlayerEstimate:
 
 
     def move_t(self, dt:float):
-        assert dt>=0
-        
+        assert dt>=0        
         midTrajChanges = []
-
         gs = self.gsign
-        # if self.ay==0: tuTermVel=None
-        if gs*self.ay < 0:
+
+        if self.gamemode != "wave" and gs*self.ay < 0:
             tv = gs * -self.getTerminalVelocity()
             tuTermVel = (tv-self.vy) / self.ay
             if tuTermVel >= 0 and dt > tuTermVel:
@@ -179,9 +177,6 @@ class GDPlayerEstimate:
             tuUpTermVel = (utv-self.vy) / self.ay
             if tuUpTermVel >= 0 and dt > tuUpTermVel:
                 midTrajChanges += [(tuUpTermVel, "terminal velocity", {"velocity": utv})]
-
-        # print(f"time until terminal velocity = {tutv}")
-
 
         speedChangeT,speedChangeSpeed = self.getNextSpeedChange()
         if speedChangeT is not None:
