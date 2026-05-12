@@ -215,6 +215,7 @@ class GDPlayerEstimate:
                     self.width = self.getWidth()
                     if not self.isOnPlatform: 
                         if self.gamemode=="wave":
+                            self.isOnPlatform = False
                             newvy = self.gsign*self.vx * [-1,1][self.isHolding]
                             self.set_trajectory(ay=0, vy=newvy, isJump=False,isInput=False)
                         else:

@@ -24,6 +24,7 @@ class ActionResult:
     willPlaceJumpNext:bool
     notAllowedActions:set[str] = field(default_factory=set)
     releaseX:float=None
+    # placeOptionsTrigger:bool=True
 
 ALL_GAMEMODES = {"cube","ship","ball","ufo","wave","robot","spider","swing"}
 BUFFER_GAMEMODES = {"cube","ball","robot","spider"}
@@ -151,7 +152,7 @@ class LevelGenEnv(gym.Env):
             
 
         
-        if self.isPlacingJump and not (self.player.gamemode=="cube" and self.player.isOnPlatform):
+        if self.isPlacingJump and not self.player.isOnPlatform:
             n = 2
             ljy = self.player.getLastNthJumpY(n)
             if ljy is not None:
@@ -409,14 +410,16 @@ def get_actions(genv):
         ActionBallClick(genv),
         ActionUfoClick(genv),
         ActionWaveClick(genv),
+        ActionWaveHold(genv),
+        ActionWaveRelease(genv),
         ActionRobotClick(genv),
         ActionSpiderClick(genv),
-        ActionSwingClick(genv),
-
         ActionSpiderClickYellowPad(genv),
         ActionSpiderClickPinkPad(genv),
         ActionSpiderClickBluePad(genv),
         ActionSpiderClickRedPad(genv),
+        ActionSwingClick(genv),
+
     ]
     for action in click_actions: action.action_type = "click"
 
@@ -806,7 +809,7 @@ class ActionWaveClick(Action):
         super().__init__(genv, {"wave"}, True)
     
     def isPossible(self, dt):
-        return True
+        return not self.player.isHolding
     
     def execute(self):
         tunc = self.genv.calcTimeUntilNextClick()
@@ -822,6 +825,38 @@ class ActionWaveClick(Action):
         # self.player.setTraj_wave(-1)
         # self.player.move_t(tunc-hold_time)
         return ActionResult(willPlaceJumpNext=False, releaseX=self.player.x)
+
+
+class ActionWaveHold(Action):
+    DIRECTION = 0
+    def __init__(self, genv):
+        super().__init__(genv, {"wave"}, True)
+    
+    def isPossible(self, dt):
+        return not self.player.isHolding
+    
+    def execute(self):
+        tunc = self.genv.calcTimeUntilNextClick()
+        self.player.setTraj_lineAngle(self.player.gsign*45, True)
+        self.player.isHolding = True
+        self.player.move_t(tunc)
+        return ActionResult(willPlaceJumpNext=True, releaseX=self.player.x)
+    
+
+class ActionWaveRelease(Action):
+    DIRECTION = 0
+    def __init__(self, genv):
+        super().__init__(genv, {"wave"}, True)
+    
+    def isPossible(self, dt):
+        return self.player.isHolding
+    
+    def execute(self):
+        tunc = self.genv.calcTimeUntilNextClick()
+        self.player.setTraj_lineAngle(-self.player.gsign*45, False)
+        self.player.isHolding = False
+        self.player.move_t(tunc)
+        return ActionResult(willPlaceJumpNext=True)
 
 
 class ActionRobotClick(Action):
@@ -1046,15 +1081,18 @@ class ActionPlaceNothing(Action):
     def execute(self):
         # if self.player.gamemode in {"ship"}: 
 
-        timeUntilNextClick = self.genv.calcTimeUntilNextClick()
-        if self.player.gsign == 1 and self.player.will_hit_floor(timeUntilNextClick): # PLAYER FALLS TO FLOOR
-            self.player.fall_by(-self.player.y + self.player.width/2)
-            # self.player.set_trajectory(new_vy=0, new_ay=0)
-            # self.player.setTraj_line(0, isInput=False)
-            self.player.setTraj_hitPlatform()
-            self.player.isOnPlatform = True
+        if self.player.isOnPlatform:
+            self.genv.floorUntilNextClick()
+        else:
             timeUntilNextClick = self.genv.calcTimeUntilNextClick()
-        self.player.move_t(timeUntilNextClick)
+            if self.player.gsign == 1 and self.player.will_hit_floor(timeUntilNextClick): # PLAYER FALLS TO FLOOR
+                self.player.fall_by(-self.player.y + self.player.width/2)
+                # self.player.set_trajectory(new_vy=0, new_ay=0)
+                # self.player.setTraj_line(0, isInput=False)
+                self.player.setTraj_hitPlatform()
+                self.player.isOnPlatform = True
+                timeUntilNextClick = self.genv.calcTimeUntilNextClick()
+            self.player.move_t(timeUntilNextClick)
         return ActionResult(willPlaceJumpNext=True)
 
 

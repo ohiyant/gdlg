@@ -79,6 +79,7 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
                                       action_masks=am.action_masks())
         if show_actions and not term: 
             print(f"\rt={am.env.player.t:.5f}: player at ({am.env.player.x:.3f}, {am.env.player.y:.3f}); {am.env.actions[action].__class__.__name__}" + " "*20, end="")
+            # print(f"t={am.env.player.t:.5f}: player at ({am.env.player.x:.3f}, {am.env.player.y:.3f}); {am.env.actions[action].__class__.__name__}" + " "*20)
         obs,rwd,term,trunc,info = am.step(action)
         total_rwd += rwd
         if term or trunc: break
@@ -298,18 +299,19 @@ def show_pygame(env:LevelGenEnv):
 
 if __name__ == "__main__":
     # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,4])
-    env = generate_level(
-        filename="fightman.mp3", 
-        song_id=77065,
-        show_actions=True, 
-        duration=60,
-        # start_gamemode="cube"
-        gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
-        speed_changes=[(0,"0.5x"), (8.8,"2x"), (27,"3x"), (45.5,"1x"), (64,"0.5x")],
-        # sounds_df=sounds_df,
-    )
-    print("running pygame..."); show_pygame(env)
-    print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
+    for _ in range(2):
+        env = generate_level(
+            filename="fightman.mp3", 
+            song_id=77065,
+            show_actions=True, 
+            duration=60,
+            # start_gamemode="cube"
+            gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
+            speed_changes=[(0,"0.5x"), (8.8,"2x"), (27,"3x"), (45.5,"1x"), (64,"0.5x")],
+            # sounds_df=sounds_df,
+        )
+    # print("running pygame..."); show_pygame(env)
+    # print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
 
 """
 77065.mp3
@@ -318,4 +320,31 @@ if __name__ == "__main__":
 
 fightman.mp3
 1791.0686035455424
+2072.227954942743
+2079.0871787567144
+
+
+RANDOM
+
+fightman.mp3
+630.8101922642737
+505.2824144165432
+471.1508502567715
+532.0207134928551
+513.5984205823472
+
+brutalismo.mp3
+174.9899492779184
+91.38165085379606
+286.28351579951453
+-24.557328295767284
+140.15150576543246
+
+kyouran.mp3
+393.96641121527693
+276.0421981715111
+438.1619719912455
+463.8896331886103
+353.45670709199544
+
 """
