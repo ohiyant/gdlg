@@ -15,10 +15,10 @@ import random, numpy as np, copy, pandas as pd
 
 TIMING = 0.2
 
-def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0, start_gamemode:str=None):
+def generate_level(filename, song_id:int, duration:float=None, song_offset:float=0, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0, start_gamemode:str=None):
     if sounds_df is None: 
         print(f"processing audio ({filename})...")
-        sounds_df = final_v3.process_sounds(filename,duration)
+        sounds_df = final_v3.process_sounds(filename, song_offset, duration)
     
     GAMEMODES = ["cube","ball","spider","wave"]
     SPEEDS = ["0.5x","1x","2x","3x","4x"]
@@ -61,7 +61,10 @@ def generate_level(filename, song_id:int, duration:float=None, gamemode_changes=
         song_id = song_id,
         gamemode_changes = gamemode_changes,
         speed_changes = speed_changes,
+        song_offset=song_offset
     )
+    # if song_offset is not None: 
+        # start_level.song_offset = song_offset
     start_level.add_object_from_level(2899, -0.5, start_level.start_y, "155,2,36,1,165,1,20,2")
 
     sounds_df = sounds_df[sounds_df["timestamp"]>0.3]
@@ -299,19 +302,20 @@ def show_pygame(env:LevelGenEnv):
 
 if __name__ == "__main__":
     # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,4])
-    for _ in range(2):
-        env = generate_level(
-            filename="fightman.mp3", 
-            song_id=77065,
-            show_actions=True, 
-            duration=60,
-            # start_gamemode="cube"
-            gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
-            speed_changes=[(0,"0.5x"), (8.8,"2x"), (27,"3x"), (45.5,"1x"), (64,"0.5x")],
-            # sounds_df=sounds_df,
-        )
+    # for _ in range(2):
+    env = generate_level(
+        filename="Music/77065.mp3", 
+        song_id=77065,
+        show_actions=True, 
+        song_offset = 10,
+        duration=60,
+        # start_gamemode="cube"
+        gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
+        speed_changes=[(0,"1x"), (8.8,"2x"), (27,"3x"), (45.5,"1x"), (64,"0.5x")],
+        # sounds_df=sounds_df,
+    )
     # print("running pygame..."); show_pygame(env)
-    # print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
+    print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
 
 """
 77065.mp3

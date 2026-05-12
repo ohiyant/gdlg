@@ -477,7 +477,7 @@ def create_onsets(y, sr):#, filepath, out_dir):
 
 def process_parts(filename:str, duration:float=None, hop_length=512, min_seg_seconds=4):
     
-    filepath = f"Music/{filename}"
+    filepath = f"{filename}"
     # out_dir  = f"{filepath} Onsets"
     y, sr    = librosa.load(filepath, duration=duration)
 
@@ -553,15 +553,15 @@ def process_parts(filename:str, duration:float=None, hop_length=512, min_seg_sec
     return pd.DataFrame(merged)
 
 def get_bpm(filename:str):
-    y,sr = librosa.load(f"Music/{filename}")
+    y,sr = librosa.load(f"{filename}")
     onset_env = librosa.onset.onset_strength(y=y, sr=sr)  # you already have this
     tempo, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
     return tempo
 
-def process_sounds(filename:str, duration:float=None):
-    filepath = f"Music/{filename}"
+def process_sounds(filepath:str, offset:float=0, duration:float=None):
+    # filepath = f"{filepath}"
     # out_dir  = f"{filepath} Onsets"
-    y, sr    = librosa.load(filepath, duration=duration)
+    y, sr    = librosa.load(filepath, offset=offset, duration=duration)
  
     # if not os.path.isdir(out_dir):
     onset_times, intensities = create_onsets(y, sr)
@@ -574,7 +574,7 @@ def process_sounds(filename:str, duration:float=None):
     print("Onset progress: ", end=" ")
     for i, onset_time in enumerate(onset_times):
         
-        spectrogram, instrument_label = make_spectrogram(filepath, float(onset_time))
+        spectrogram, instrument_label = make_spectrogram(filepath, float(onset_time)+offset)
         
  
         window        = spectrogram[:, :5]
