@@ -5,7 +5,7 @@ import pandas as pd
 # df_g = pd.read_csv("vals/gravity.csv")
 # df_tv = pd.read_csv("vals/terminal_velocity.csv")
 fns = ["gravity","terminal_velocity","jump_velocity","orb_velocity","pad_velocity"]
-dfs = [pd.read_csv(f"game/vals_csvs/{fn}.csv") for fn in fns]
+dfs = [pd.read_csv(f"gen/vals_csvs/{fn}.csv") for fn in fns]
 for i,df in enumerate(dfs): dfs[i] = df.set_index([*df.columns][:-1])
 df_g,df_tv,df_jv,df_ov,df_pv = tuple(dfs)
 

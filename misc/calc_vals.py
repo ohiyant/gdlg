@@ -1,4 +1,4 @@
-from game import vals
+from gen import vals
 
 x_speeds = { # blocks/second
     "0.5x": 8.4,

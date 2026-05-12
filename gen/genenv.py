@@ -1,8 +1,8 @@
-from game.gdlevel import GDLevel
+from gen.gdlevel import GDLevel
 from .gdplayer_est import GDPlayerEstimate, PlayerStateChange
 from . import audio_data as ad
-from game import vals
-from final_v3 import DATASET_CLASSES
+from gen import vals
+from gen.final_v3 import DATASET_CLASSES
 INSTRUMENT_TO_ID = {instr:i for i,instr in enumerate(DATASET_CLASSES)}
 
 import gymnasium as gym,numpy as np,math,random,copy

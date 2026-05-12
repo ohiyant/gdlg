@@ -1,6 +1,6 @@
 import random,pandas as pd
 # from audio.gdaudio import detect_onsets
-from final_v3 import DATASET_CLASSES
+from gen.final_v3 import DATASET_CLASSES
 
 def make_random_separated_clicks(duration:float, max_dt=1.2):
     test_inputs = []

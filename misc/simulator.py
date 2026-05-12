@@ -1,10 +1,10 @@
 import copy,numpy as np
 
-from game.gdlevel import GDLevel
+from gen.gdlevel import GDLevel
 # from game.gdplayer_sim import GDPlayerSim
 from gen.gdplayer_est import GDPlayerEstimate
-from game.gdLLEditor import GDLLEditor
-import game.vals as vals
+from gen.gdLLEditor import GDLLEditor
+import gen.vals as vals
 
 
 ####################

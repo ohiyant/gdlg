@@ -1,5 +1,5 @@
-from game import vals
-from game.gdlevel import GDLevel
+from gen import vals
+from gen.gdlevel import GDLevel
 import numpy as np, math
 from dataclasses import dataclass
 import copy

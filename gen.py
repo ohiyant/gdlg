@@ -1,11 +1,11 @@
 from gen.genenv import LevelGenEnv
 from gen.gdplayer_est import GDPlayerEstimate, PlayerStateChange
-from game.gdlevel import GDLevel
-from game.gdLLEditor import GDLLEditor
-from game import vals
+from gen.gdlevel import GDLevel
+from gen.gdLLEditor import GDLLEditor
+from gen import vals
 from gen import audio_data as ad
-import simulator as sim
-import final_v3
+import misc.simulator as sim
+import gen.final_v3 as final_v3
 
 # from stable_baselines3 import PPO
 from sb3_contrib import MaskablePPO
@@ -277,9 +277,10 @@ def preprocess_onsets(onsets):
             
 
 def inject_env(env, path):
-    with open("tracker.txt") as f:
+    TRACKER_PATH = "misc/tracker.txt"
+    with open(TRACKER_PATH) as f:
         nextI = int(f.read())
-    with open("tracker.txt", "w") as f:
+    with open(TRACKER_PATH, "w") as f:
         f.write(f"{nextI+1}")
 
     gdlle = GDLLEditor(path)

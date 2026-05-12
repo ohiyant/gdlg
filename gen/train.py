@@ -2,7 +2,7 @@
 from sb3_contrib import MaskablePPO
 from sb3_contrib.common.wrappers import ActionMasker
 from gen.genenv import LevelGenEnv
-import gymnasium as gym, random
+# import gymnasium as gym, random
 
 def main():
     env = LevelGenEnv()
