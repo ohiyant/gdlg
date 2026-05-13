@@ -1,6 +1,6 @@
 from gen.gdlevel import GDLevel
 from .gdplayer_est import GDPlayerEstimate, PlayerStateChange
-from . import audio_data as ad
+from . import random_audio_data as ad
 from gen import vals
 from gen.final_v3 import DATASET_CLASSES
 INSTRUMENT_TO_ID = {instr:i for i,instr in enumerate(DATASET_CLASSES)}
@@ -30,6 +30,8 @@ ALL_GAMEMODES = {"cube","ship","ball","ufo","wave","robot","spider","swing"}
 BUFFER_GAMEMODES = {"cube","ball","robot","spider"}
 GAMEMODE_TO_ID = {gamemode:i for i,gamemode in enumerate(["cube","ship","ball","ufo","wave","robot","spider","swing"])}
 ALL_GAMEMODES_BUT_WAVE = ALL_GAMEMODES - {"wave"}
+
+
 
 
 
@@ -270,20 +272,21 @@ class LevelGenEnv(gym.Env):
         intensity_score = 0
         pitch_score = 0
 
-        lastActionName = action.__class__.__name__
-        if lastActionName in BETWEEN_ACTION_NAMES:
-            if lastActionName == ActionFallAndPlatformUntilNextClick.__name__:
+        action_name = action.__class__.__name__
+        if action_name in BETWEEN_ACTION_NAMES:
+            if action_name == ActionFallAndPlatformUntilNextClick.__name__:
                 rwd += 10
             return 0
-        if lastActionName[-5:] == "Click":
-            rwd += 10
+        if action_name[-5:] == "Click":
+            rwd += 5
         
         instrument = sound_dict["instrument"]
         intensity = sound_dict["intensity"]
         dpitch = sound_dict["pitch_hz"] - prev_sound_dict["pitch_hz"]
         dy = 0 if prev_sc is None else sc.y - prev_sc.y
-        lastActionName = self.getLastNthClickActionName(1)
+        # lastActionName = self.getLastNthClickActionName(1)
         
+        instrument_score = 10 if action_name in INSTRUMENT_PREFERRED_ACTIONS[instrument] else 0
         k = 0.01
         intensity_score -= k * (abs(sc.dvy) - intensity) ** 2
         intensity_score -= k * (abs(sc.vy) - 2*intensity) ** 2
@@ -383,7 +386,7 @@ FALL_LIMIT = 6
 FALL_LIMIT_SHIP = 10
 
 DOUBLE_CLICK_TIME_LIMIT = 0.05
-TRIPLE_CLICK_TIME_LIMIT = 0.10
+TRIPLE_CLICK_TIME_LIMIT = 0.15
 
 
 def get_actions(genv):
@@ -852,11 +855,12 @@ class ActionWaveRelease(Action):
         return self.player.isHolding
     
     def execute(self):
+        releaseX = self.player.x
         tunc = self.genv.calcTimeUntilNextClick()
-        self.player.setTraj_lineAngle(-self.player.gsign*45, False)
+        self.player.setTraj_lineAngle(-self.player.gsign*45, True)
         self.player.isHolding = False
         self.player.move_t(tunc)
-        return ActionResult(willPlaceJumpNext=True)
+        return ActionResult(willPlaceJumpNext=True, releaseX=releaseX)
 
 
 class ActionRobotClick(Action):
@@ -1195,3 +1199,37 @@ cat, bat = get_actions(None)
 CLICK_ACTION_NAMES = [action.__class__.__name__ for action in cat]
 BETWEEN_ACTION_NAMES = [action.__class__.__name__ for action in bat]
 ACTION_NAME_INDS = {action_name:i for i,action_name in enumerate(CLICK_ACTION_NAMES+BETWEEN_ACTION_NAMES)}
+
+
+INSTRUMENT_PREFERRED_ACTIONS = {
+    "accordion": {ActionPinkPad.__name__, ActionYellowOrb.__name__, ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__,  ActionGreenOrb.__name__, }, 
+    "banjo": {ActionPinkPad.__name__, ActionYellowOrb.__name__, ActionPinkOrb.__name__, ActionBlueOrb.__name__, }, 
+    "cello": {ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, }, 
+    "clap": {ActionSpiderOrbUp.__name__, ActionPinkPad.__name__, ActionYellowOrb.__name__, ActionPinkOrb.__name__, ActionBlackOrb.__name__, ActionYellowPad.__name__, ActionRedPad.__name__, ActionRedOrb.__name__, }, 
+    "clarinet": {ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, }, 
+    "cowbell": {ActionPinkPad.__name__, ActionYellowOrb.__name__, ActionPinkOrb.__name__, ActionBlueOrb.__name__, }, 
+    "dobro": {ActionPinkPad.__name__, ActionYellowOrb.__name__, }, 
+    "cymbal": {ActionYellowPad.__name__, ActionRedPad.__name__, ActionRedOrb.__name__, ActionBlackOrb.__name__, ActionPinkPad.__name__, ActionYellowOrb.__name__, }, 
+    "flute": {ActionBlueOrb.__name__, ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, }, 
+    "guitar_ac": {ActionYellowPad.__name__, ActionRedPad.__name__, ActionRedOrb.__name__, ActionBlackOrb.__name__, ActionPinkPad.__name__, ActionYellowOrb.__name__, }, 
+    "guitar_ba": {ActionYellowPad.__name__, ActionRedPad.__name__, ActionRedOrb.__name__, ActionBlackOrb.__name__, ActionPinkPad.__name__, ActionYellowOrb.__name__, }, 
+    "guitar_el": {ActionYellowPad.__name__, ActionRedPad.__name__, ActionRedOrb.__name__, ActionBlackOrb.__name__, ActionPinkPad.__name__, ActionYellowOrb.__name__, }, 
+    "harmonica": {ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__,  ActionGreenOrb.__name__, }, 
+    "harmonium": {ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__,  ActionGreenOrb.__name__, }, 
+    "hat": {ActionBlackOrb.__name__, ActionPinkPad.__name__, ActionYellowOrb.__name__, }, 
+    "horn": {ActionBlueOrb.__name__, ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, }, 
+    "keyboard": {ActionPinkPad.__name__, ActionYellowOrb.__name__, ActionPinkOrb.__name__, ActionGreenOrb.__name__, }, 
+    "kick": {ActionSpiderOrbUp.__name__, ActionBlackOrb.__name__, }, 
+    "mandolin": {ActionPinkPad.__name__, ActionYellowOrb.__name__, ActionPinkOrb.__name__, ActionGreenOrb.__name__, }, 
+    "organ": {ActionBlueOrb.__name__, }, 
+    "piano": {ActionBlueOrb.__name__, ActionPinkOrb.__name__, }, 
+    "saxophone": {}, 
+    "shakers": {ActionPinkOrb.__name__, },
+    "tambourine": {}, 
+    "tom": {ActionBlueOrb.__name__, }, 
+    "trombone": {ActionGreenOrb.__name__, ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, }, 
+    "trumpet": {ActionGreenOrb.__name__, ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, }, 
+    "ukulele": {ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, }, 
+    "vibraphone": {ActionBlueOrb.__name__, ActionPinkPad.__name__, ActionYellowOrb.__name__, }, 
+    "violin": {ActionGreenOrb.__name__, ActionGreenDashOrbStraight.__name__, ActionPinkDashOrbStraight.__name__, },
+}
