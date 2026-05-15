@@ -15,17 +15,24 @@ import random, numpy as np, copy, pandas as pd
 
 TIMING = 0.2
 
-def generate_level(filename, song_id:int, duration:float=None, song_offset:float=0, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0, start_gamemode:str=None):
+# def get_model():
+#     global _ppo_model
+#     if _ppo_model is None:
+#         _ppo_model = MaskablePPO.load("gen/models/model")
+#     return _ppo_model
+
+def generate_level(filepath, song_id:int, duration:float=None, song_offset:float=0, gamemode_changes=None, speed_changes=None, sounds_df=None, show_actions:bool=False, start_y:float=200.0, start_gamemode:str=None, callback=None):
     if sounds_df is None: 
-        print(f"processing audio ({filename})...")
-        sounds_df = final_v3.process_sounds(filename, song_offset, duration)
+        if callback: callback("Processing audio...")
+        print(f"processing audio ({filepath})...")
+        sounds_df = final_v3.process_sounds(filepath, song_offset, duration)
     
     GAMEMODES = ["cube","ball","spider","wave"]
     SPEEDS = ["0.5x","1x","2x","3x","4x"]
 
     # FIX: use `is None` instead of falsy check so empty lists are respected
     if gamemode_changes is None or speed_changes is None:
-        parts_df = final_v3.process_parts(filename,duration)
+        parts_df = final_v3.process_parts(filepath,duration)
         print(f"Song parts: \n{parts_df}")
         
     if gamemode_changes is None:
@@ -43,7 +50,7 @@ def generate_level(filename, song_id:int, duration:float=None, song_offset:float
     # print(parts_df); quit()
     if speed_changes is None:
         speed_changes = []
-        bpm = final_v3.get_bpm(filename)
+        bpm = final_v3.get_bpm(filepath)
         # bpm_speed = "slow" if bpm<90 else "medium" if bpm<120 else "high" if bpm<150 else "super high"
         if bpm<90: allowed_speeds = SPEEDS[:2]
         elif bpm<120: allowed_speeds = SPEEDS[:3]
@@ -69,6 +76,7 @@ def generate_level(filename, song_id:int, duration:float=None, song_offset:float
 
     sounds_df = sounds_df[sounds_df["timestamp"]>0.3]
     
+    if callback: callback("Placing jumps...")
     print("\ngenerating level...")
     amenv = LevelGenEnv(start_level, sounds_df)
     am = ActionMasker(amenv, lambda env:env.action_masks())
@@ -88,9 +96,11 @@ def generate_level(filename, song_id:int, duration:float=None, song_offset:float
         if term or trunc: break
     print(f"\ntotal rwd: {total_rwd}")
 
-    place_hazards(am.env, TIMING=TIMING)
+    if callback: callback("Placing spikes...")
+    # place_hazards(am.env, TIMING=TIMING)
 
     return am.env
+
 
 def spikeIsOnWrongSideOfPath(player:GDPlayerEstimate, sx, sy, spike_direction):
     rpy = player.calcYAtX(sx)
@@ -302,20 +312,18 @@ def show_pygame(env:LevelGenEnv):
 
 if __name__ == "__main__":
     # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,4])
-    # for _ in range(2):
-    env = generate_level(
-        filename="Music/77065.mp3", 
-        song_id=77065,
-        show_actions=True, 
-        song_offset = 10,
-        duration=60,
-        # start_gamemode="cube"
-        gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
-        speed_changes=[(0,"1x"), (8.8,"2x"), (27,"3x"), (45.5,"1x"), (64,"0.5x")],
-        # sounds_df=sounds_df,
-    )
+    for _ in range(5):
+        env = generate_level( # Prints total reward
+            filepath="Music/kyouran.mp3", 
+            song_id=77065,
+            duration=60,
+            gamemode_changes=[(0,"ball"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
+            speed_changes=[(0,"1x"), (8.8,"2x"), (27,"3x"), (45.5,"1x")], #, (64,"0.5x")],
+            show_actions=True, 
+            # song_offset = 10,
+        )
     # print("running pygame..."); show_pygame(env)
-    print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
+    # print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
 
 """
 77065.mp3
@@ -350,5 +358,53 @@ kyouran.mp3
 438.1619719912455
 463.8896331886103
 353.45670709199544
+
+
+30000 STEPS
+
+fightman.mp3
+1093.457709551781
+941.1079968043925
+823.1690564120562
+679.2749358282298
+977.6006610518965
+
+brutalismo.mp3
+366.8203208430911
+321.95254476492624
+307.07633756673516
+336.9340186703194
+399.304722817957
+
+kyouran.mp3
+404.36761886071577
+381.29518512297346
+451.10827951358993
+472.81796023552624
+453.9073142546942
+
+
+100000 STEPS
+
+fightman.mp3
+1244.3584557185825
+1410.5773453393126
+1223.3085364195622
+1390.6209750802948
+1508.6706454008258
+
+brutalismo.mp3
+222.34373435681272
+277.69203716289326
+474.40742630273877
+381.14276619583194
+407.72338514612767
+
+kyouran.mp3
+1031.0891621711048
+887.5332355823191
+855.8670761708228
+899.3974409096422
+1026.3768602855375
 
 """

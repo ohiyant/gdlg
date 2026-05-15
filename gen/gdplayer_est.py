@@ -162,7 +162,7 @@ class GDPlayerEstimate:
 
 
     def move_t(self, dt:float):
-        assert dt>=0        
+        # assert dt>=0        
         midTrajChanges = []
         gs = self.gsign
 

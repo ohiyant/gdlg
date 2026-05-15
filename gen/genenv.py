@@ -150,7 +150,7 @@ class LevelGenEnv(gym.Env):
 
             else:
                 mask[i] = action.isPossible(dtNext)
-                if logIP: print(f"{aname}: isPossible = {mask[i]}")
+                # if logIP: print(f"{aname}: isPossible = {mask[i]}")
             
 
         
@@ -277,7 +277,7 @@ class LevelGenEnv(gym.Env):
             if action_name == ActionFallAndPlatformUntilNextClick.__name__:
                 rwd += 10
             return 0
-        if action_name[-5:] == "Click":
+        elif action_name[-5:] == "Click" and action_name != ActionSpiderClick.__name__:
             rwd += 5
         
         instrument = sound_dict["instrument"]
