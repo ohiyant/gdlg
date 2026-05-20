@@ -7,3 +7,4 @@ tracker.txt
 Music/
 dist/
 build/
+*.exe
