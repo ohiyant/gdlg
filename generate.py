@@ -97,7 +97,7 @@ def generate_level(filepath, song_id:int, duration:float=None, song_offset:float
     print(f"\ntotal rwd: {total_rwd}")
 
     if callback: callback("Placing spikes...")
-    # place_hazards(am.env, TIMING=TIMING)
+    place_hazards(am.env, TIMING=TIMING)
 
     return am.env
 
@@ -299,7 +299,7 @@ def inject_env(env, path):
 
     gdlle = GDLLEditor(path)
     env.level.name = f"ppw {nextI}"
-    for t in np.arange(0, env.player.t+2, 1/60): # MARK PATH
+    for t in np.arange(0, env.player.t+0.7, 1/60): # MARK PATH
         x,y = env.player.calcXYAtT(t)
         env.level.add_object_from_level(211, x, y, '155,2,32,0.1,20,1')
     gdlle.inject_level(env.level)
@@ -311,19 +311,23 @@ def show_pygame(env:LevelGenEnv):
     sim.show_level_with_pygame(env.level,input_pos=input_pos, path=path)
 
 if __name__ == "__main__":
-    # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,4])
-    for _ in range(5):
-        env = generate_level( # Prints total reward
-            filepath="Music/kyouran.mp3", 
-            song_id=77065,
-            duration=60,
-            gamemode_changes=[(0,"ball"), (8.8,"spider"), (27,"ball"), (45.5,"wave"), (64,"cube")],
-            speed_changes=[(0,"1x"), (8.8,"2x"), (27,"3x"), (45.5,"1x")], #, (64,"0.5x")],
-            show_actions=True, 
-            # song_offset = 10,
-        )
+    # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,3.2,3.3,4,5,6,7,8,9])
+    # for _ in range(5):
+    env = generate_level( 
+        filepath="Music/77065.mp3", 
+        song_id=77065,
+        duration=45,
+        gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball")],#, (45.5,"wave"), (64,"cube")],
+        speed_changes=[(0,"1x"), (8.8,"2x"), (27,"3x")],#, (45.5,"1x")], #, (64,"0.5x")],
+        # gamemode_changes=[(0,"cube")],
+        # speed_changes=[(0,"1x")],
+        show_actions=True, 
+        # song_offset = 10,
+        # start_gamemode="cube",
+        # sounds_df=sounds_df
+    )
     # print("running pygame..."); show_pygame(env)
-    # print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
+    print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
 
 """
 77065.mp3

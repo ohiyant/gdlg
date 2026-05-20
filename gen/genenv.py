@@ -148,6 +148,12 @@ class LevelGenEnv(gym.Env):
             elif aname == ActionSpiderPad.__name__ and self.player.speed=="0.5x":
                 mask[i] = False
 
+            elif aname == ActionPinkPad.__name__:
+                mask[i] = False
+
+            elif self.getLastNthClickActionName(1) == ActionBallClick.__name__ and aname == ActionSpiderPad.__name__:
+                mask[i] = False
+
             else:
                 mask[i] = action.isPossible(dtNext)
                 # if logIP: print(f"{aname}: isPossible = {mask[i]}")
@@ -314,7 +320,7 @@ class LevelGenEnv(gym.Env):
         #     return self.jumpTsLeft[-1] - self.player.t
         if self.soundEventCounter < len(self.onsetsLeft):
             return self.onsetsLeft[self.soundEventCounter] - self.player.t
-        return 1.0
+        return 0.2
 
     def movePlayerFromPositiveJump(self):
         """
@@ -386,7 +392,7 @@ FALL_LIMIT = 6
 FALL_LIMIT_SHIP = 10
 
 DOUBLE_CLICK_TIME_LIMIT = 0.05
-TRIPLE_CLICK_TIME_LIMIT = 0.15
+TRIPLE_CLICK_TIME_LIMIT = 0.2
 
 
 def get_actions(genv):
@@ -422,9 +428,7 @@ def get_actions(genv):
         ActionSpiderClickBluePad(genv),
         ActionSpiderClickRedPad(genv),
         ActionSwingClick(genv),
-
     ]
-    for action in click_actions: action.action_type = "click"
 
     between_actions = [
         ActionFallAndPlatformUntilNextClick(genv),
@@ -433,6 +437,8 @@ def get_actions(genv):
         ActionCubeFallAndBlock(genv),
         ActionWaveFallAndGravityPortal(genv),
     ]
+
+    for action in click_actions: action.action_type = "click"
     for action in between_actions: action.action_type = "between"
     
     return click_actions, between_actions

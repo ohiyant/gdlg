@@ -425,7 +425,7 @@ class GDPlayerEstimate:
         minCollisionX = hx - hw/2 - self.width/2
         maxCollisionX = hx + hw/2 + self.width/2
         if minCollisionX<0: return False
-        step = 1/240
+        step = 0.03
         if leftOnly: xs = [*np.arange(minCollisionX, self.x, step)] + [self.x]
         else: xs = [*np.arange(minCollisionX, maxCollisionX, step)]
         for x in xs:
@@ -447,7 +447,7 @@ class GDPlayerEstimate:
         maxCollisionX = hx + hw/2 + self.width/2
         if minCollisionX<0: return False
 
-        step = 1/240
+        step = 0.03
         min_dist = 1
 
         if leftOnly: xs = [*np.arange(minCollisionX, self.x, step)] + [self.x]

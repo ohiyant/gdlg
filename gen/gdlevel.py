@@ -26,8 +26,6 @@ class GDLevel:
             song_offset:float = 0,
 
             start_y:float = 0.5, 
-            # start_speed:str = "1x", 
-            # start_gamemode:str = "cube", 
             start_gsign:int = 1,
             start_isMini:bool = False,
         ):

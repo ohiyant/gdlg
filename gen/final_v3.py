@@ -1,6 +1,6 @@
 import librosa
 import numpy as np
-import os
+import os,sys
 import time
 import sounddevice
 from collections import Counter
@@ -385,8 +385,18 @@ def validate_per_class(model, val_loader, class_list, device):
     
     return class_correct, class_total, confused_pairs
 
-def classify_instrument(y, sr, model_path="ds_cnn (3).pt", duration=1.0):
+
+def resource_path(relative: str = "") -> str:
+    if getattr(sys, 'frozen', False):
+        base = sys._MEIPASS
+    else:
+        base = os.path.dirname(os.path.realpath(__file__))
+    return os.path.join(base, relative) if relative else base
+
+def classify_instrument(y, sr, duration=1.0):
     global _model_cache
+    # if model_path is None:
+    model_path = resource_path("ds_cnn (3).pt")
     if model_path not in _model_cache:
         m = AudioCNN(n_classes=len(DATASET_CLASSES))
         m.load_state_dict(torch.load(model_path, map_location="cpu"))
