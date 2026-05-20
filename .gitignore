@@ -5,3 +5,5 @@ venv/
 .vscode/
 tracker.txt
 Music/
+dist/
+build/
