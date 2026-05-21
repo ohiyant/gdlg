@@ -128,6 +128,9 @@ class LevelGenEnv(gym.Env):
         # FAST_ACTIONS = {acc.__name__ for acc in [ActionBlueOrb, ActionBlackOrb, ActionCubeClick, ActionShipClick, ActionSpiderClick]} | PAD_ACTIONS
         FAST_ORBS = {acc.__name__ for acc in [ActionBlueOrb, ActionBlackOrb]}
 
+        # DISABLED_ACTION_NAMES = {ActionPinkPad.__name__, ActionWaveHold.__name__, ActionWaveRelease.__name__}
+        DISABLED_ACTION_NAMES = {ActionPinkPad.__name__}#, ActionWaveClick.__name__}
+
         for i,action in possibleActions:
             aname = action.__class__.__name__
             if aname in self.not_allowed_actions:
@@ -141,14 +144,15 @@ class LevelGenEnv(gym.Env):
                 mask[i] = False
                 if logIP: print(f"{aname}: isFast")
             
-            elif self.isPlacingJump and onlyPlacePad and aname not in PAD_ACTIONS:
+            elif self.player.gamemode != "wave" and self.isPlacingJump and onlyPlacePad and aname not in PAD_ACTIONS:
                 mask[i] = False
                 if logIP: print(f"{aname}: onlyPlacePad")
 
             elif aname == ActionSpiderPad.__name__ and self.player.speed=="0.5x":
                 mask[i] = False
 
-            elif aname == ActionPinkPad.__name__:
+            # elif aname in {ActionPinkPad.__name__, ActionWaveHold.__name__, ActionWaveRelease.__name__}:
+            elif aname in DISABLED_ACTION_NAMES:
                 mask[i] = False
 
             elif self.getLastNthClickActionName(1) == ActionBallClick.__name__ and aname == ActionSpiderPad.__name__:
@@ -156,11 +160,14 @@ class LevelGenEnv(gym.Env):
 
             else:
                 mask[i] = action.isPossible(dtNext)
+
+            if isFast and self.player.gamemode=="wave" and aname == ActionWaveClick.__name__:
+                mask[i] = False
                 # if logIP: print(f"{aname}: isPossible = {mask[i]}")
             
 
         
-        if self.isPlacingJump and not self.player.isOnPlatform:
+        if self.isPlacingJump and not self.player.isOnPlatform and self.player.gamemode != "wave":
             n = 2
             ljy = self.player.getLastNthJumpY(n)
             if ljy is not None:
@@ -283,7 +290,13 @@ class LevelGenEnv(gym.Env):
             if action_name == ActionFallAndPlatformUntilNextClick.__name__:
                 rwd += 10
             return 0
-        elif action_name[-5:] == "Click" and action_name != ActionSpiderClick.__name__:
+        elif action_name in {
+            ActionCubeClick.__name__,
+            ActionShipClick.__name__,
+            ActionBallClick.__name__,
+            ActionRobotClick.__name__,
+            ActionSpiderClick.__name__,
+        }:
             rwd += 5
         
         instrument = sound_dict["instrument"]
@@ -831,8 +844,8 @@ class ActionWaveClick(Action):
         self.player.move_t(hold_time)
         # self.player.setTraj
         self.player.setTraj_lineAngle(-self.player.gsign*45, True)
-        # self.player.setTraj_wave(-1)
-        # self.player.move_t(tunc-hold_time)
+        self.player.isOnPlatform = False
+        self.player.isHolding = False
         return ActionResult(willPlaceJumpNext=False, releaseX=self.player.x)
 
 
@@ -848,6 +861,7 @@ class ActionWaveHold(Action):
         tunc = self.genv.calcTimeUntilNextClick()
         self.player.setTraj_lineAngle(self.player.gsign*45, True)
         self.player.isHolding = True
+        self.player.isOnPlatform = False
         self.player.move_t(tunc)
         return ActionResult(willPlaceJumpNext=True, releaseX=self.player.x)
     
@@ -855,7 +869,7 @@ class ActionWaveHold(Action):
 class ActionWaveRelease(Action):
     DIRECTION = 0
     def __init__(self, genv):
-        super().__init__(genv, {"wave"}, True)
+        super().__init__(genv, {"wave"}, False)
     
     def isPossible(self, dt):
         return self.player.isHolding
@@ -865,6 +879,7 @@ class ActionWaveRelease(Action):
         tunc = self.genv.calcTimeUntilNextClick()
         self.player.setTraj_lineAngle(-self.player.gsign*45, True)
         self.player.isHolding = False
+        self.player.isOnPlatform = False
         self.player.move_t(tunc)
         return ActionResult(willPlaceJumpNext=True, releaseX=releaseX)
 

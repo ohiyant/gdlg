@@ -26,6 +26,12 @@ def generate_level(filepath, song_id:int, duration:float=None, song_offset:float
         if callback: callback("Processing audio...")
         print(f"processing audio ({filepath})...")
         sounds_df = final_v3.process_sounds(filepath, song_offset, duration)
+        print()
+    
+    if gamemode_changes is not None:
+        print(f"Given gamemode changes: {gamemode_changes}")
+    if speed_changes is not None:
+        print(f"Given speed changes: {speed_changes}")
     
     GAMEMODES = ["cube","ball","spider","wave"]
     SPEEDS = ["0.5x","1x","2x","3x","4x"]
@@ -89,8 +95,8 @@ def generate_level(filepath, song_id:int, duration:float=None, song_offset:float
         action,states = model.predict(obs, 
                                       action_masks=am.action_masks())
         if show_actions and not term: 
-            print(f"\rt={am.env.player.t:.5f}: player at ({am.env.player.x:.3f}, {am.env.player.y:.3f}); {am.env.actions[action].__class__.__name__}" + " "*20, end="")
-            # print(f"t={am.env.player.t:.5f}: player at ({am.env.player.x:.3f}, {am.env.player.y:.3f}); {am.env.actions[action].__class__.__name__}" + " "*20)
+            # print(f"\rt={am.env.player.t:.5f}: player at ({am.env.player.x:.3f}, {am.env.player.y:.3f}); {am.env.actions[action].__class__.__name__}" + " "*20, end="")
+            print(f"t={am.env.player.t:.5f}: player at ({am.env.player.x:.3f}, {am.env.player.y:.3f}); {am.env.actions[action].__class__.__name__}" + " "*20)
         obs,rwd,term,trunc,info = am.step(action)
         total_rwd += rwd
         if term or trunc: break
@@ -313,102 +319,21 @@ def show_pygame(env:LevelGenEnv):
 if __name__ == "__main__":
     # sounds_df = ad.makeRandomSoundDataFromOnsets([1,2,3,3.2,3.3,4,5,6,7,8,9])
     # for _ in range(5):
+    gcs = [(0.0, 'cube'), (2.0, 'cube'), (5.9, 'ball'), (9.6, 'cube'), (13.5, 'ball'), (17.3, 'cube'), (48.0, 'wave')]#, (78.5, 'cube')]
+    scs = [(0.0, '0.5x'), (2.0, '2x'), (48.0, '1x'), (63.5, '3x')]#, (78.5, '2x')]
+    # gcs = [(0,"wave")]
+    # scs = [(0, "1x")]
     env = generate_level( 
-        filepath="Music/77065.mp3", 
-        song_id=77065,
-        duration=45,
-        gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball")],#, (45.5,"wave"), (64,"cube")],
-        speed_changes=[(0,"1x"), (8.8,"2x"), (27,"3x")],#, (45.5,"1x")], #, (64,"0.5x")],
-        # gamemode_changes=[(0,"cube")],
-        # speed_changes=[(0,"1x")],
+        filepath="Music/crystal_castles_kerosene.mp3",
+        gamemode_changes=gcs,
+        speed_changes=scs, 
+        song_id=133,
+        duration=78.5,
+        # duration=18.5,
+
         show_actions=True, 
-        # song_offset = 10,
-        # start_gamemode="cube",
-        # sounds_df=sounds_df
     )
-    # print("running pygame..."); show_pygame(env)
+        # gamemode_changes=[(0,"cube"), (8.8,"spider"), (27,"ball")],#, (45.5,"wave"), (64,"cube")],
+        # speed_changes=[(0,"1x"), (8.8,"2x"), (27,"3x")],#, (45.5,"1x")], #, (64,"0.5x")],
+    print("running pygame..."); show_pygame(env)
     print("injecting level..."); inject_env(env, r"C:\Users\yihao\AppData\Local\GeometryDash\CCLocalLevels.dat")
-
-"""
-77065.mp3
-2745.5819186951735
-2665.557449386813
-
-fightman.mp3
-1791.0686035455424
-2072.227954942743
-2079.0871787567144
-
-
-RANDOM
-
-fightman.mp3
-630.8101922642737
-505.2824144165432
-471.1508502567715
-532.0207134928551
-513.5984205823472
-
-brutalismo.mp3
-174.9899492779184
-91.38165085379606
-286.28351579951453
--24.557328295767284
-140.15150576543246
-
-kyouran.mp3
-393.96641121527693
-276.0421981715111
-438.1619719912455
-463.8896331886103
-353.45670709199544
-
-
-30000 STEPS
-
-fightman.mp3
-1093.457709551781
-941.1079968043925
-823.1690564120562
-679.2749358282298
-977.6006610518965
-
-brutalismo.mp3
-366.8203208430911
-321.95254476492624
-307.07633756673516
-336.9340186703194
-399.304722817957
-
-kyouran.mp3
-404.36761886071577
-381.29518512297346
-451.10827951358993
-472.81796023552624
-453.9073142546942
-
-
-100000 STEPS
-
-fightman.mp3
-1244.3584557185825
-1410.5773453393126
-1223.3085364195622
-1390.6209750802948
-1508.6706454008258
-
-brutalismo.mp3
-222.34373435681272
-277.69203716289326
-474.40742630273877
-381.14276619583194
-407.72338514612767
-
-kyouran.mp3
-1031.0891621711048
-887.5332355823191
-855.8670761708228
-899.3974409096422
-1026.3768602855375
-
-"""

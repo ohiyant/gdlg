@@ -205,7 +205,8 @@ class GDPlayerEstimate:
                 
                 if ctype=="speed change":
                     speed = props["speed"]
-                    self.set_trajectory(vx = vals.getSpeedBPS(speed), isJump=False,isInput=False)
+                    newvy = self.gsign*self.vx * [-1,1][self.isHolding] if self.gamemode=="wave" else self.vy
+                    self.set_trajectory(vx = vals.getSpeedBPS(speed), vy=newvy, isJump=False,isInput=False)
                     self.level.add_speed_change(self.x, self.y, self.width, speed)
                 
                 elif ctype=="gamemode change":
@@ -425,7 +426,7 @@ class GDPlayerEstimate:
         minCollisionX = hx - hw/2 - self.width/2
         maxCollisionX = hx + hw/2 + self.width/2
         if minCollisionX<0: return False
-        step = 0.03
+        step = 0.2
         if leftOnly: xs = [*np.arange(minCollisionX, self.x, step)] + [self.x]
         else: xs = [*np.arange(minCollisionX, maxCollisionX, step)]
         for x in xs:
@@ -447,7 +448,7 @@ class GDPlayerEstimate:
         maxCollisionX = hx + hw/2 + self.width/2
         if minCollisionX<0: return False
 
-        step = 0.03
+        step = 0.2
         min_dist = 1
 
         if leftOnly: xs = [*np.arange(minCollisionX, self.x, step)] + [self.x]
